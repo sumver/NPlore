@@ -287,13 +287,16 @@ class ImageViewerActivity : TwigActivity() {
      * The neighbour picture to show while dragging to page, or null when it is not in the
      * bitmap cache (an animated GIF's frames, or a slow source): that side then shows the page
      * background and the picture slides in when it is ready.
+     *
+     * ★ [Decoded.exifRot] is already baked into the bitmap, so only the screen-fit rotation
+     * that `show()` applies on top of it belongs here. Passing the total rotation again
+     * turned every camera photo on its side in the preview.
      */
     private fun pagePeek(dir: Int): ZoomableImageView.PagePeek? {
         if (order.isEmpty()) return null
         val i = order[(pos + dir + order.size) % order.size]
         val d = cache.get(images[i].path) ?: return null
-        val extra = if (autoFit) screenFitRotation(d.bmp) else 0
-        return ZoomableImageView.PagePeek(d.bmp, (d.exifRot + extra) % 360)
+        return ZoomableImageView.PagePeek(d.bmp, if (autoFit) screenFitRotation(d.bmp) else 0)
     }
 
     private fun loadCurrent() {

@@ -16,7 +16,6 @@ import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
-import android.widget.ImageView
 import androidx.appcompat.widget.AppCompatImageView
 
 /**
@@ -48,11 +47,11 @@ class ZoomableImageView @JvmOverloads constructor(
     var onPagePeek: ((Int) -> PagePeek?)? = null
 
     /**
-     * Full-screen sibling that shows the neighbour during a page drag. It has to be its own
+     * Full-screen overlay that shows the neighbour during a page drag. It has to be its own
      * view: hardware rendering clips a view's canvas to its own bounds, and the neighbour is
      * drawn outside this view's bounds.
      */
-    var pagePeekView: ImageView? = null
+    var pagePeekView: PagePeekView? = null
 
     /** A neighbour picture to draw beside the current one while dragging to page. */
     class PagePeek(val bitmap: Bitmap, val rotation: Int)
@@ -406,34 +405,11 @@ class ZoomableImageView @JvmOverloads constructor(
         val v = pagePeekView ?: return
         val peek = pagePeek
         if (peek == null || peek.bitmap.isRecycled) {
-            hidePeek()
+            v.setPeek(null, 0)
             return
         }
-        if (v.tag !== peek.bitmap) {
-            v.setImageBitmap(peek.bitmap)
-            v.tag = peek.bitmap
-            v.imageMatrix = peekMatrix(peek)
-        }
-        v.visibility = View.VISIBLE
+        v.setPeek(peek.bitmap, peek.rotation)
         positionPeek()
-    }
-
-    /**
-     * Fit-and-rotate matrix for the neighbour, in its own full-screen view: the same transform
-     * `show()` bakes into the bitmap, applied here at draw time so a drag start costs nothing.
-     */
-    private fun peekMatrix(peek: PagePeek): Matrix {
-        val bmp = peek.bitmap
-        val rot = ((peek.rotation % 360) + 360) % 360
-        val rw = if (rot % 180 == 0) bmp.width else bmp.height
-        val rh = if (rot % 180 == 0) bmp.height else bmp.width
-        val s = minOf(width / rw.toFloat(), height / rh.toFloat())
-        return Matrix().apply {
-            postTranslate(width / 2f, height / 2f)
-            postRotate(rot.toFloat())
-            postScale(s, s)
-            postTranslate(-bmp.width / 2f, -bmp.height / 2f)
-        }
     }
 
     /** Slide the neighbour exactly into the gap the drag opened on its side. */
@@ -446,11 +422,7 @@ class ZoomableImageView @JvmOverloads constructor(
     private fun hidePeek() {
         pagePeek = null
         peekDir = 0
-        pagePeekView?.let {
-            it.visibility = View.GONE
-            it.setImageDrawable(null)
-            it.tag = null
-        }
+        pagePeekView?.setPeek(null, 0)
     }
 
     /** Request a hi-res region after zoom/pan settles; drop it when zoomed back out so the bitmap isn't interpolated, saving memory. */

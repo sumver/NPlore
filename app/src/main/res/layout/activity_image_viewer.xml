@@ -8,14 +8,12 @@
     <!-- Neighbour picture revealed by a manual page drag; positioned by ZoomableImageView.
          A real sibling view rather than drawing inside the image view: hardware rendering
          clips a view's canvas to its own bounds, and the neighbour lives outside them. -->
-    <ImageView
+    <com.twig.app.ui.PagePeekView
         android:id="@+id/peek"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:scaleType="matrix"
         android:visibility="gone"
-        android:importantForAccessibility="no"
-        android:contentDescription="@null" />
+        android:importantForAccessibility="no" />
 
     <com.twig.app.ui.ZoomableImageView
         android:id="@+id/image"
