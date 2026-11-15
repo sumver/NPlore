@@ -94,6 +94,8 @@
     <string name="search_scanning_suffix">\n(vẫn đang quét…)</string>
     <string name="action_goto_path">Đến đường dẫn…</string>
     <string name="goto_hint">Đường dẫn dưới gốc này, vd. Download/notes.txt</string>
+    <string name="goto_absolute_hint">Đường dẫn tuyệt đối, ví dụ /data/user/0/com.example</string>
+    <string name="goto_absolute_only">Nhập đường dẫn tuyệt đối bắt đầu bằng /</string>
     <string name="err_goto_missing">Không tìm thấy: %1$s</string>
     <string name="err_goto_not_dir">%1$s không phải thư mục</string>
     <string name="action_add_favorite">Thêm vào yêu thích</string>

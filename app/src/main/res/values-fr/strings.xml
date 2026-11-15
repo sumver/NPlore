@@ -94,6 +94,8 @@
     <string name="search_scanning_suffix">\n(recherche en cours…)</string>
     <string name="action_goto_path">Aller au chemin…</string>
     <string name="goto_hint">Chemin depuis cette racine, ex. Download/notes.txt</string>
+    <string name="goto_absolute_hint">Chemin absolu, par ex. /data/user/0/com.example</string>
+    <string name="goto_absolute_only">Saisissez un chemin absolu commençant par /</string>
     <string name="err_goto_missing">Introuvable : %1$s</string>
     <string name="err_goto_not_dir">%1$s n’est pas un dossier</string>
     <string name="action_add_favorite">Ajouter aux favoris</string>

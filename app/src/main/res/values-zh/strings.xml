@@ -96,6 +96,8 @@
     <!-- Go to path: descend by name from one root row (see PaneViewModel.revealUnder) -->
     <string name="action_goto_path">跳转到路径…</string>
     <string name="goto_hint">该根下的路径,如 Download/notes.txt</string>
+    <string name="goto_absolute_hint">绝对路径，如 /data/user/0/com.example</string>
+    <string name="goto_absolute_only">请输入以 / 开头的绝对路径</string>
     <string name="err_goto_missing">找不到:%1$s</string>
     <string name="err_goto_not_dir">%1$s 不是目录</string>
     <string name="action_add_favorite">添加到收藏</string>

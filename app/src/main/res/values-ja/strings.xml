@@ -94,6 +94,8 @@
     <string name="search_scanning_suffix">\n（スキャン中…）</string>
     <string name="action_goto_path">パスを指定…</string>
     <string name="goto_hint">このルートからのパス（例：Download/notes.txt）</string>
+    <string name="goto_absolute_hint">絶対パス（例: /data/user/0/com.example）</string>
+    <string name="goto_absolute_only">/ で始まる絶対パスを入力してください</string>
     <string name="err_goto_missing">見つかりません：%1$s</string>
     <string name="err_goto_not_dir">%1$s はフォルダーではありません</string>
     <string name="action_add_favorite">お気に入りに追加</string>

@@ -94,6 +94,8 @@
     <string name="search_scanning_suffix">\n(busqueda en curso…)</string>
     <string name="action_goto_path">Ir a ruta…</string>
     <string name="goto_hint">Ruta desde esta raíz, p. ej. Download/notes.txt</string>
+    <string name="goto_absolute_hint">Ruta absoluta, p. ej., /data/user/0/com.example</string>
+    <string name="goto_absolute_only">Introduce una ruta absoluta que empiece por /</string>
     <string name="err_goto_missing">No encontrado: %1$s</string>
     <string name="err_goto_not_dir">%1$s no es una carpeta</string>
     <string name="action_add_favorite">Añadir a favoritos</string>

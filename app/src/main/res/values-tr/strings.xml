@@ -94,6 +94,8 @@
     <string name="search_scanning_suffix">\n(tarama sürüyor…)</string>
     <string name="action_goto_path">Yola git…</string>
     <string name="goto_hint">Bu kökün altındaki yol, örn. Download/notes.txt</string>
+    <string name="goto_absolute_hint">Mutlak yol, örn. /data/user/0/com.example</string>
+    <string name="goto_absolute_only">/ ile başlayan mutlak bir yol girin</string>
     <string name="err_goto_missing">Bulunamadı: %1$s</string>
     <string name="err_goto_not_dir">%1$s bir klasör değil</string>
     <string name="action_add_favorite">Sık kullanılanlara ekle</string>

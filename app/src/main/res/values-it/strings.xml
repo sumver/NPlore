@@ -94,6 +94,8 @@
     <string name="search_scanning_suffix">\n(scansione in corso…)</string>
     <string name="action_goto_path">Vai al percorso…</string>
     <string name="goto_hint">Percorso da questa radice, es. Download/notes.txt</string>
+    <string name="goto_absolute_hint">Percorso assoluto, ad es. /data/user/0/com.example</string>
+    <string name="goto_absolute_only">Inserisci un percorso assoluto che inizi con /</string>
     <string name="err_goto_missing">Non trovato: %1$s</string>
     <string name="err_goto_not_dir">%1$s non è una cartella</string>
     <string name="action_add_favorite">Aggiungi ai preferiti</string>

@@ -94,6 +94,8 @@
     <string name="search_scanning_suffix">\n(स्कैन जारी है…)</string>
     <string name="action_goto_path">पथ पर जाएँ…</string>
     <string name="goto_hint">इस मूल के नीचे पथ, जैसे Download/notes.txt</string>
+    <string name="goto_absolute_hint">पूर्ण पथ, जैसे /data/user/0/com.example</string>
+    <string name="goto_absolute_only">/ से शुरू होने वाला पूर्ण पथ दर्ज करें</string>
     <string name="err_goto_missing">नहीं मिला: %1$s</string>
     <string name="err_goto_not_dir">%1$s फ़ोल्डर नहीं है</string>
     <string name="action_add_favorite">पसंदीदा में जोड़ें</string>

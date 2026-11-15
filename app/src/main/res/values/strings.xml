@@ -96,6 +96,8 @@
     <!-- Go to path: descend by name from one root row (see PaneViewModel.revealUnder) -->
     <string name="action_goto_path">Go to path…</string>
     <string name="goto_hint">Path under this root, e.g. Download/notes.txt</string>
+    <string name="goto_absolute_hint">Absolute path, e.g. /data/user/0/com.example</string>
+    <string name="goto_absolute_only">Enter an absolute path starting with /</string>
     <string name="err_goto_missing">Not found: %1$s</string>
     <string name="err_goto_not_dir">%1$s is not a folder</string>
     <string name="action_add_favorite">Add to favorites</string>

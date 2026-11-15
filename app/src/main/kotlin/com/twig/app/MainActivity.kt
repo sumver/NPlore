@@ -15,6 +15,8 @@ import android.provider.Settings
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.view.WindowManager
+import android.widget.EditText
 import android.widget.PopupMenu
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -1268,6 +1270,38 @@ class MainActivity : TwigActivity(), PaneFragment.Host {
         menu.findItem(R.id.action_thumbs)?.isChecked = Prefs.thumbs(this)
     }
 
+    /**
+     * Tap on the "Twig" title: type or paste an absolute path and jump there.
+     *
+     * The path box starts with the active pane's current folder, fully selected, so pasting
+     * replaces it whole. This is the quick way into app-private data such as
+     * `/data/user/0/<package>`, which is outside every tree root: [PaneFragment.openPath]
+     * routes it through the same reveal used for "show on the other side", so the tree expands
+     * up from the root row (or the pane pins a temporary node when that root is hidden, with
+     * Back restoring what was there).
+     */
+    private fun showPathJump() {
+        val pane = activePane() ?: return
+        val input = EditText(this).apply {
+            hint = getString(R.string.goto_absolute_hint)
+            setSingleLine()
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            setText(pane.currentLocationPath().orEmpty())
+            setSelection(0, text.length) // pre-selected: typing or pasting replaces it whole
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.action_goto_path)
+            .setView(input)
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .setPositiveButton(R.string.dialog_ok) { _, _ -> pane.openPath(input.text.toString()) }
+            .create()
+        input.requestFocus()
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        dialog.show()
+        input.setSelection(0, input.text.length)
+    }
+
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.main, menu)
         syncMenuChecks(menu)
@@ -1294,7 +1328,8 @@ class MainActivity : TwigActivity(), PaneFragment.Host {
             actions = mapOf(MENU_TERMINAL to { activePane()?.actionTerminal(); Unit },
                 MENU_MUSIC to { openMusicPlaying() }),
             overflow = { confirmExit() },
-            title = { com.twig.app.ui.AboutDialog.show(this) })
+            title = { com.twig.app.ui.AboutDialog.show(this) },
+            titleTap = { showPathJump() })
         return true
     }
 

@@ -94,6 +94,8 @@
     <string name="search_scanning_suffix">\n(masih memindai…)</string>
     <string name="action_goto_path">Buka jalur…</string>
     <string name="goto_hint">Jalur di bawah akar ini, mis. Download/notes.txt</string>
+    <string name="goto_absolute_hint">Jalur absolut, mis. /data/user/0/com.example</string>
+    <string name="goto_absolute_only">Masukkan jalur absolut yang dimulai dengan /</string>
     <string name="err_goto_missing">Tidak ditemukan: %1$s</string>
     <string name="err_goto_not_dir">%1$s bukan folder</string>
     <string name="action_add_favorite">Tambah ke favorit</string>

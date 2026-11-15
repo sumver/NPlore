@@ -980,6 +980,32 @@ class PaneFragment : Fragment() {
     /** Undo [mountLocated]; false when no such mount is up. */
     fun unmountLocated(): Boolean = viewModel.unmountLocated()
 
+    /** Absolute path of the pane's current folder (what the title-bar path box starts with). */
+    fun currentLocationPath(): String? = viewModel.currentDir?.path
+
+    /**
+     * Jump to a path typed into the title-bar box.
+     *
+     * Absolute paths go through the same reveal "show on the other side" uses: it picks the
+     * matching storage root (internal storage, the root filesystem, private space) and expands
+     * every level on the way, or pins a temporary node when that root is hidden. That is what
+     * makes app-private data such as `/data/user/0/<package>` reachable without walking the
+     * tree there by hand.
+     */
+    fun openPath(raw: String) {
+        val path = raw.trim()
+        if (path.isEmpty()) return
+        // Pre-filled and unchanged: OK must not mount a duplicate of the folder already shown.
+        if (path == viewModel.currentDir?.path) return
+        if (!path.startsWith("/")) {
+            toast(getString(R.string.goto_absolute_only))
+            return
+        }
+        if (mapMode) exitTreemap()
+        pendingScrollToCurrent = true
+        viewModel.revealPath(XFile("file", path, isDir = true))
+    }
+
     /** Open on recent locations, with unfinished videos available in a separate tab. */
     fun actionHistory(continueWatching: Boolean = false) {
         HistoryDialog.show(requireContext(), ::jumpToHistory, ::openRecentVideo, continueWatching)
