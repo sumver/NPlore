@@ -96,8 +96,7 @@
     <!-- Go to path: descend by name from one root row (see PaneViewModel.revealUnder) -->
     <string name="action_goto_path">Перейти по пути…</string>
     <string name="goto_hint">Путь внутри этой корневой папки, например, Download/notes.txt</string>
-    <string name="goto_absolute_hint">Абсолютный путь, например /data/user/0/com.example</string>
-    <string name="goto_absolute_only">Введите абсолютный путь, начинающийся с /</string>
+    <string name="goto_paste_empty">Буфер обмена пуст</string>
     <string name="err_goto_missing">Не найдено: %1$s</string>
     <string name="err_goto_not_dir">%1$s не является папкой</string>
     <string name="action_add_favorite">Добавить в избранное</string>

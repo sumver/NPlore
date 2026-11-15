@@ -94,8 +94,7 @@
     <string name="search_scanning_suffix">\n(busca em andamento…)</string>
     <string name="action_goto_path">Ir para o caminho…</string>
     <string name="goto_hint">Caminho nesta raiz, ex.: Download/notes.txt</string>
-    <string name="goto_absolute_hint">Caminho absoluto, ex.: /data/user/0/com.example</string>
-    <string name="goto_absolute_only">Digite um caminho absoluto começando com /</string>
+    <string name="goto_paste_empty">Área de transferência vazia</string>
     <string name="err_goto_missing">Não encontrado: %1$s</string>
     <string name="err_goto_not_dir">%1$s não é uma pasta</string>
     <string name="action_add_favorite">Adicionar aos favoritos</string>

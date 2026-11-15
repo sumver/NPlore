@@ -1,6 +1,7 @@
 package com.twig.app.ui
 
 import android.content.ComponentName
+import android.content.ClipboardManager
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.ResolveInfo
@@ -980,32 +981,6 @@ class PaneFragment : Fragment() {
     /** Undo [mountLocated]; false when no such mount is up. */
     fun unmountLocated(): Boolean = viewModel.unmountLocated()
 
-    /** Absolute path of the pane's current folder (what the title-bar path box starts with). */
-    fun currentLocationPath(): String? = viewModel.currentDir?.path
-
-    /**
-     * Jump to a path typed into the title-bar box.
-     *
-     * Absolute paths go through the same reveal "show on the other side" uses: it picks the
-     * matching storage root (internal storage, the root filesystem, private space) and expands
-     * every level on the way, or pins a temporary node when that root is hidden. That is what
-     * makes app-private data such as `/data/user/0/<package>` reachable without walking the
-     * tree there by hand.
-     */
-    fun openPath(raw: String) {
-        val path = raw.trim()
-        if (path.isEmpty()) return
-        // Pre-filled and unchanged: OK must not mount a duplicate of the folder already shown.
-        if (path == viewModel.currentDir?.path) return
-        if (!path.startsWith("/")) {
-            toast(getString(R.string.goto_absolute_only))
-            return
-        }
-        if (mapMode) exitTreemap()
-        pendingScrollToCurrent = true
-        viewModel.revealPath(XFile("file", path, isDir = true))
-    }
-
     /** Open on recent locations, with unfinished videos available in a separate tab. */
     fun actionHistory(continueWatching: Boolean = false) {
         HistoryDialog.show(requireContext(), ::jumpToHistory, ::openRecentVideo, continueWatching)
@@ -1390,21 +1365,26 @@ class PaneFragment : Fragment() {
      * on the way is expanded, a trailing file scrolls the list to its row. Accepts a
      * pasted absolute path too (see [PaneViewModel.revealUnder]).
      *
+     * The box opens with the current path fully selected, so typing (or the Paste button
+     * on the left, which does not dismiss the dialog) replaces it whole.
+     *
      * [root] is null only for a server that has not been connected yet — the jump
      * connects it on the way.
      */
     private fun promptGoto(rootKey: String, root: XFile?, initialPath: String = "") {
-        val input = EditText(requireContext()).apply {
+        val context = requireContext()
+        val input = EditText(context).apply {
             hint = getString(R.string.goto_hint)
             setSingleLine()
             inputType = android.text.InputType.TYPE_CLASS_TEXT or
                 android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             setText(initialPath)
-            setSelection(text.length)
         }
-        val dialog = AlertDialog.Builder(requireContext())
+        val dialog = AlertDialog.Builder(context)
             .setTitle(R.string.action_goto_path)
             .setView(input)
+            // Neutral sits to the left of Cancel in the button bar.
+            .setNeutralButton(R.string.action_paste, null)
             .setNegativeButton(R.string.dialog_cancel, null)
             .setPositiveButton(R.string.dialog_ok) { _, _ ->
                 val path = input.text.toString().trim()
@@ -1417,6 +1397,19 @@ class PaneFragment : Fragment() {
         input.requestFocus()
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
         dialog.show()
+        // Replacing the listener after show() keeps the dialog open: the built-in one dismisses.
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+            val cm = context.getSystemService(ClipboardManager::class.java)
+            val pasted = cm?.primaryClip?.takeIf { it.itemCount > 0 }
+                ?.getItemAt(0)?.coerceToText(context)?.toString()?.trim()
+            if (pasted.isNullOrEmpty()) {
+                toast(getString(R.string.goto_paste_empty))
+            } else {
+                input.setText(pasted)
+                input.setSelection(0, input.text.length)
+            }
+        }
+        input.setSelection(0, input.text.length)
     }
 
     /** Search virtual directory's long-press menu: show on other side (the directory being searched) + Properties (stats; only shows on tap, no longer pops on long-press). */

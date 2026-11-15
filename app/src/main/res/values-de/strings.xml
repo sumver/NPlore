@@ -94,8 +94,7 @@
     <string name="search_scanning_suffix">\n(Suche läuft noch…)</string>
     <string name="action_goto_path">Zu Pfad…</string>
     <string name="goto_hint">Pfad unter dieser Wurzel, z. B. Download/notes.txt</string>
-    <string name="goto_absolute_hint">Absoluter Pfad, z. B. /data/user/0/com.example</string>
-    <string name="goto_absolute_only">Bitte einen absoluten Pfad beginnend mit / eingeben</string>
+    <string name="goto_paste_empty">Die Zwischenablage ist leer</string>
     <string name="err_goto_missing">Nicht gefunden: %1$s</string>
     <string name="err_goto_not_dir">%1$s ist kein Ordner</string>
     <string name="action_add_favorite">Zu Favoriten hinzufügen</string>

@@ -11,7 +11,7 @@ object ToolbarLongPress {
     fun bind(
         toolbar: Toolbar, actions: Map<Int, () -> Unit> = emptyMap(),
         overflow: (() -> Unit)? = null, navigation: (() -> Unit)? = null,
-        title: (() -> Unit)? = null, titleTap: (() -> Unit)? = null,
+        title: (() -> Unit)? = null,
     ) {
         toolbar.post {
             fun View.longPress(action: () -> Unit) {
@@ -29,10 +29,7 @@ object ToolbarLongPress {
                     }
                     is ImageButton -> if (navigation != null && child.drawable === toolbar.navigationIcon)
                         child.longPress(navigation)
-                    is TextView -> if (child.text == toolbar.title) {
-                        title?.let { child.longPress(it) }
-                        titleTap?.let { tap -> child.setOnClickListener { tap() } }
-                    }
+                    is TextView -> if (title != null && child.text == toolbar.title) child.longPress(title)
                 }
             }
         }

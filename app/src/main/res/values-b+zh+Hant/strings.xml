@@ -94,8 +94,7 @@
     <string name="search_scanning_suffix">\n(仍在搜尋中…)</string>
     <string name="action_goto_path">跳轉到路徑…</string>
     <string name="goto_hint">該根下的路徑,如 Download/notes.txt</string>
-    <string name="goto_absolute_hint">絕對路徑，如 /data/user/0/com.example</string>
-    <string name="goto_absolute_only">請輸入以 / 開頭的絕對路徑</string>
+    <string name="goto_paste_empty">剪貼簿是空的</string>
     <string name="err_goto_missing">找不到:%1$s</string>
     <string name="err_goto_not_dir">%1$s 不是目錄</string>
     <string name="action_add_favorite">新增到收藏</string>

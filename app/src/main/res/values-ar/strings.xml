@@ -94,8 +94,7 @@
     <string name="search_scanning_suffix">\n(الفحص مستمر…)</string>
     <string name="action_goto_path">الانتقال إلى مسار…</string>
     <string name="goto_hint">مسار تحت هذا الجذر، مثل Download/notes.txt</string>
-    <string name="goto_absolute_hint">مسار مطلق، مثال /data/user/0/com.example</string>
-    <string name="goto_absolute_only">أدخل مسارًا مطلقًا يبدأ بـ /</string>
+    <string name="goto_paste_empty">الحافظة فارغة</string>
     <string name="err_goto_missing">غير موجود: %1$s</string>
     <string name="err_goto_not_dir">%1$s ليس مجلدا</string>
     <string name="action_add_favorite">إضافة إلى المفضلة</string>
