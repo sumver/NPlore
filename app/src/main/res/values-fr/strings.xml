@@ -806,6 +806,25 @@
     <string name="share_web_stats">%1$d dossiers · %2$d fichiers · %3$s</string>
     <string name="share_web_error">Ouverture impossible : %s</string>
     <string name="share_web_net_error">Erreur réseau</string>
+    <string name="share_web_zip">Télécharger en ZIP</string>
+    <string name="share_web_cancel_all">Tout annuler</string>
+    <string name="share_web_loading">Chargement…</string>
+    <string name="share_web_select_hint">Sélectionnez des fichiers à supprimer, copier ou compresser</string>
+    <string name="share_web_copied">Copié</string>
+    <string name="share_web_moved">Déplacé</string>
+    <string name="share_web_copy_ask">Copier %1$d élément(s) vers %2$s ?</string>
+    <string name="share_web_help">Aide</string>
+    <string name="share_web_help_body">Cliquez un dossier pour l’ouvrir, un fichier pour l’afficher ou le télécharger.\nGlissez des fichiers sur un dossier de l’arbre pour les copier ; la boîte de dialogue permet de déplacer.\nLa barre supprime, renomme, envoie, compresse, sélectionne et affiche les fichiers cachés.\nRetour arrière = dossier parent, F2 = renommer, Suppr = supprimer, F5 = actualiser.</string>
+    <string name="share_web_reload">Recharger la page</string>
+    <string name="share_web_uploading">Envoi…</string>
+    <string name="share_web_done">Terminé</string>
+    <string name="share_web_failed">Échec</string>
+    <string name="share_web_upload_failed">Échec de l’envoi</string>
+    <string name="share_web_save_failed">Échec de l’enregistrement</string>
+    <string name="share_web_truncated">Tronqué</string>
+    <string name="share_web_read_error">Lecture impossible</string>
+    <string name="share_web_prev">Précédent</string>
+    <string name="share_web_next">Suivant</string>
     <string name="action_connect_jellyfin">Ajouter un serveur Jellyfin</string>
     <string name="action_connect_emby">Ajouter un serveur Emby</string>
     <string name="action_add_jellyfin">Ajouter un serveur Jellyfin…</string>

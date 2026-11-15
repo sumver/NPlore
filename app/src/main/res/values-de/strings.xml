@@ -806,6 +806,25 @@
     <string name="share_web_stats">%1$d Ordner · %2$d Dateien · %3$s</string>
     <string name="share_web_error">Öffnen nicht möglich: %s</string>
     <string name="share_web_net_error">Netzwerkfehler</string>
+    <string name="share_web_zip">Als ZIP herunterladen</string>
+    <string name="share_web_cancel_all">Alle abbrechen</string>
+    <string name="share_web_loading">Wird geladen…</string>
+    <string name="share_web_select_hint">Dateien zum Löschen, Kopieren oder Packen auswählen</string>
+    <string name="share_web_copied">Kopiert</string>
+    <string name="share_web_moved">Verschoben</string>
+    <string name="share_web_copy_ask">%1$d Element(e) nach %2$s kopieren?</string>
+    <string name="share_web_help">Hilfe</string>
+    <string name="share_web_help_body">Ordner öffnen sich per Klick, Dateien werden angezeigt oder heruntergeladen.\nDateien auf einen Ordner im linken Baum ziehen kopiert sie; im Dialog gibt es auch Verschieben.\nDie Leiste löscht, benennt um, lädt hoch, packt ZIP, markiert und zeigt versteckte Dateien.\nRücktaste = eine Ebene höher, F2 = umbenennen, Entf = löschen, F5 = neu laden.</string>
+    <string name="share_web_reload">Seite neu laden</string>
+    <string name="share_web_uploading">Wird hochgeladen…</string>
+    <string name="share_web_done">Fertig</string>
+    <string name="share_web_failed">Fehlgeschlagen</string>
+    <string name="share_web_upload_failed">Hochladen fehlgeschlagen</string>
+    <string name="share_web_save_failed">Speichern fehlgeschlagen</string>
+    <string name="share_web_truncated">Gekürzt</string>
+    <string name="share_web_read_error">Konnte nicht gelesen werden</string>
+    <string name="share_web_prev">Zurück</string>
+    <string name="share_web_next">Weiter</string>
     <string name="action_connect_jellyfin">Jellyfin-Server hinzufügen</string>
     <string name="action_connect_emby">Emby-Server hinzufügen</string>
     <string name="action_add_jellyfin">Jellyfin-Server hinzufügen…</string>

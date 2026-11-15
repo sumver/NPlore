@@ -102,6 +102,13 @@ class ShareHandler(
     // ---- Read ----
 
     private fun get(req: HttpRequest, res: HttpResponder) {
+        // The page is one shell; its listings, text previews and zip downloads are
+        // JSON / streams addressed by the current directory URL.
+        when (req.query["op"]) {
+            "list" -> { ui.listJson(req, res); return }
+            "read" -> { ui.readText(req, res); return }
+            "zip" -> { ui.zip(req, res); return }
+        }
         if (root.isVirtualRoot(req.path)) {
             ui.renderSources(res)
             return
@@ -114,7 +121,7 @@ class ShareHandler(
                 res.send(301, extra = listOf("Location: ${req.rawPath}/"))
                 return
             }
-            ui.renderDir(req, res, file)
+            ui.renderDir(req, res)
             return
         }
         sendFile(req, res, file)

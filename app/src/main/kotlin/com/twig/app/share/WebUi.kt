@@ -1,31 +1,31 @@
 package com.twig.app.share
 
 import android.content.Context
-import com.twig.app.Format
+import android.util.Base64
 import com.twig.app.R
+import com.twig.app.TextCodec
+import com.twig.core.CopyEngine
 import com.twig.core.FsRegistry
 import com.twig.core.SafeWrite
 import com.twig.core.XFile
 import java.io.InputStream
-import java.text.SimpleDateFormat
-import java.util.Locale
+import java.io.OutputStream
+import java.nio.charset.Charset
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 /**
- * The browser-side face: directory listing + upload / new / rename / delete
- * + inline image / audio / video preview.
+ * The browser-side face of the share: a compact two-pane file manager, in the spirit of
+ * the page X-plore serves — tree on the left, icon grid on the right, one toolbar, an
+ * upload queue at the bottom and inline viewers.
  *
- * Styles and scripts live in [WebPage]; this class only owns the **structure**
- * plus the few write operations on the server side.
- *
- * Two design choices:
- *  - **Sort and filter are done in the browser**. One request ships the
- *    whole directory, after which clicking headers or typing in the filter
- *    does not hit the server — and when the phone is the server, every
- *    round-trip is another SMB / SFTP hop, which is expensive.
- *  - **Previews use the file itself**, with no separate thumbnail service.
- *    Range is supported, so `<video>` seek bars work; adding server-side
- *    decode / scaling would mean running a decoder on the phone and caching
- *    thumbnails, which conflicts with size-first.
+ * Layout, style and script live in `assets/share/page.css` / `assets/share/page.js`; this
+ * class only owns the HTML shell and the small JSON/write API the page calls. Two
+ * deliberate limits:
+ *  - **no external resources** — the other end is usually on this phone's hotspot with no
+ *    internet, so a CDN reference is a blank page;
+ *  - **the browser only sorts/filters what it already has** — one request ships the whole
+ *    listing, then typing in no filter re-lists an SMB directory.
  */
 class WebUi(
     private val ctx: Context,
@@ -36,300 +36,291 @@ class WebUi(
     private fun str(id: Int): String = ctx.getString(id)
     private fun str(id: Int, vararg a: Any): String = ctx.getString(id, *a)
 
-    // ---- Rendering ----
+    private val css: String by lazy { asset("share/page.css") }
+    private val js: String by lazy { asset("share/page.js") }
 
-    /** The "all sources" mode's virtual root: lists each browsable source. */
-    fun renderSources(res: HttpResponder) {
-        val rows = root.sources().joinToString("") { s ->
-            row(
-                href = "/" + HttpServer.encodeSegment(s.segment) + "/",
-                name = s.label,
-                isDir = true, size = -1, mtime = 0, writable = false,
-            )
-        }
-        page(
-            res, str(R.string.share_web_sources), emptyList(), rows,
-            writable = false, parent = null, stats = "", error = null,
-        )
-    }
+    private fun asset(name: String): String =
+        ctx.assets.open(name).use { it.readBytes().toString(Charsets.UTF_8) }
 
-    fun renderDir(req: HttpRequest, res: HttpResponder, dir: XFile) {
-        // When the listing fails, **do not** return a bare 500: render the
-        // page as usual and put the reason at the top. "Could not open" and
-        // "opened but empty" look identical in the browser, and the reason
-        // (permission denied, SMB connection dropped, directory gone) is
-        // exactly the only clue that lets the user investigate.
-        val children = runCatching { root.list(dir) }.getOrElse { e ->
-            page(
-                res, dir.name.ifEmpty { "/" }, crumbs(req.rawPath), "",
-                writable = false, parent = parentHref(req.rawPath), stats = "",
-                error = e.message ?: e::class.java.simpleName,
-            )
-            return
-        }
-        val writable = !cfg.readOnly && root.writable(dir) && dir.canWrite
-        val sorted = children.sortedWith(
-            compareByDescending<XFile> { it.isDir }.thenBy { it.name.lowercase() },
-        )
-        val base = req.rawPath.trimEnd('/')
-        val rows = sorted.joinToString("") { f ->
-            row(
-                href = "$base/" + HttpServer.encodeSegment(f.name) + if (f.isDir) "/" else "",
-                name = f.name,
-                isDir = f.isDir,
-                size = if (f.isDir) -1 else f.size,
-                mtime = f.lastModified,
-                writable = writable,
-            )
-        }
-        val dirs = sorted.count { it.isDir }
-        val files = sorted.size - dirs
-        val bytes = sorted.filter { !it.isDir }.sumOf { maxOf(0L, it.size) }
-        page(
-            res, dir.name.ifEmpty { "/" }, crumbs(req.rawPath), rows,
-            writable = writable, parent = parentHref(req.rawPath),
-            stats = str(R.string.share_web_stats, dirs, files, Format.size(bytes)),
-            error = null,
-        )
-    }
+    // ---- Pages ----
 
-    /** Up-directory link; null when already at the share root (nowhere to go "up" to). */
-    private fun parentHref(rawPath: String): String? {
-        val segs = rawPath.trim('/').split('/').filter { it.isNotEmpty() }
-        if (segs.isEmpty()) return null
-        return "/" + segs.dropLast(1).joinToString("/") + if (segs.size > 1) "/" else ""
-    }
+    /** "All sources" mode's virtual root: the shell is the same, its listing comes from [listJson]. */
+    fun renderSources(res: HttpResponder) = shell(res)
 
-    /** Breadcrumbs: every level is a clickable link. [rawPath] is already encoded; it is decoded only for display. */
-    private fun crumbs(rawPath: String): List<Pair<String, String>> {
-        val segs = rawPath.trim('/').split('/').filter { it.isNotEmpty() }
-        val out = ArrayList<Pair<String, String>>()
-        var acc = ""
-        for (s in segs) {
-            acc += "/$s"
-            out += HttpServer.decodePath(s) to "$acc/"
-        }
-        return out
-    }
+    fun renderDir(req: HttpRequest, res: HttpResponder) = shell(res)
 
     /**
-     * One row. The `data-*` attributes hold the **raw values** used by the
-     * front-end for sort and filter — the displayed text is formatted, and
-     * sorting on it produces the lexicographic joke of "1 KB" < "9 B".
+     * The page is one HTML shell for every directory; the current path is read from
+     * `location.pathname` and every listing comes from [listJson]. That keeps direct links
+     * and refreshes working, and avoids re-rendering a tree we already have in the browser.
      */
-    private fun row(
-        href: String,
-        name: String,
-        isDir: Boolean,
-        size: Long,
-        mtime: Long,
-        writable: Boolean,
-    ): String {
-        val cat = if (isDir) Cat.FOLDER else Cat.of(name)
-        val sizeText = if (isDir) "—" else Format.size(maxOf(0L, size))
-        val timeText = if (mtime > 0) DATE_FMT.get()!!.format(java.util.Date(mtime)) else "—"
-        // Image / audio / video file names preview inline; everything else
-        // just downloads or drills into the directory
-        val prev = if (isDir) null else previewKind(name)
-        val prevAttr = prev?.let { """ data-prev="$it"""" } ?: ""
-        val acts = buildString {
-            if (!isDir) append(act("dl", "i-dl", str(R.string.share_web_download), href = href))
-            if (writable) {
-                append(act("rn", "i-pen", str(R.string.share_web_rename), name = name))
-                append(act("del", "i-x", str(R.string.share_web_delete), name = name))
-            }
+    private fun shell(res: HttpResponder) {
+        val device = cfg.nameOrModel()
+        val body = buildString {
+            append("<!doctype html><html><head><meta charset=\"utf-8\">")
+            append("<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">")
+            append("<title>").append(html(device)).append(" · Twig</title>")
+            append("<style>").append(css).append("</style></head><body>")
+            append(WebPage.SPRITE)
+            append("<div id=\"top\">")
+            append("<svg style=\"width:17px;height:17px;fill:#fff\"><use href=\"#i-device\"/></svg>")
+            append("<span id=\"title\">Twig</span>")
+            append("<span id=\"dev\">").append(html(device)).append("</span>")
+            append("<button id=\"menuBtn\" title=\"").append(attr(str(R.string.share_web_help)))
+                .append("\">").append(icon("i-menu", "")).append("</button>")
+            append("</div>")
+            append("<div id=\"wrap\">")
+            append("<aside id=\"treePane\"><div id=\"tree\"></div></aside>")
+            append("<section id=\"gridPane\">")
+            append("<div id=\"tools\">")
+            append(tb("bTree", "i-tree", ""))
+            append(tb("bUp", "i-up", str(R.string.strip_up)))
+            append("<span class=\"sep\"></span>")
+            append(tb("bDel", "i-x", str(R.string.share_web_delete)))
+            append(tb("bNew", "i-plus", str(R.string.share_web_new_folder)))
+            append(tb("bRen", "i-pen", str(R.string.share_web_rename)))
+            append("<label id=\"bUpload\" class=\"tb\" title=\"").append(attr(str(R.string.share_web_upload)))
+                .append("\">").append(icon("i-up-arrow", "")).append("<input id=\"fileInput\" type=\"file\" multiple hidden></label>")
+            append(tb("bZip", "i-zip", str(R.string.share_web_zip)))
+            append("<span class=\"sep\"></span>")
+            append("<span id=\"counts\">").append(icon("i-folder", "dir"))
+                .append("<b id=\"cDirs\">0</b>").append(icon("i-file", "")).append("<b id=\"cFiles\">0</b>")
+                .append("<span id=\"cHidden\"></span></span>")
+            append("<span id=\"markedBox\" class=\"hidden\">").append(icon("i-check", ""))
+                .append("<b id=\"cMark\">0</b></span>")
+            append("<span class=\"spacer\"></span>")
+            append(tb("bHidden", "i-eye", str(R.string.settings_show_hidden)))
+            append(tb("bMark", "i-check", str(R.string.action_select)))
+            append(tb("bRefresh", "i-refresh", str(R.string.action_refresh)))
+            append("</div>")
+            append("<div id=\"gridScroll\"><div id=\"grid\"></div>")
+            append("<div id=\"empty\" class=\"hidden\">").append(html(str(R.string.share_web_empty))).append("</div></div>")
+            append("</section></div>")
+            append("<div id=\"bottom\"><div id=\"info\"></div></div>")
+            append("<div id=\"uploadBox\" class=\"hidden\"><div class=\"uhead\"><b id=\"uTitle\"></b>")
+                .append("<button id=\"uCancelAll\">").append(html(str(R.string.share_web_cancel_all))).append("</button></div>")
+                .append("<div id=\"uList\"></div></div>")
+            append("<div id=\"cover\" class=\"hidden\"></div>")
+            append("<div id=\"dlg\" class=\"dlg hidden\"><div class=\"dtitle\" id=\"dlgTitle\"></div>")
+                .append("<div class=\"dbody\"><div class=\"dmsg\" id=\"dlgMsg\"></div>")
+                .append("<input id=\"dlgInput\" type=\"text\" autocomplete=\"off\" spellcheck=\"false\"></div>")
+                .append("<div class=\"dbuttons\" id=\"dlgButtons\"></div></div>")
+            append("<div id=\"viewer\" class=\"hidden\">")
+            append("<div id=\"vTop\"><span id=\"vCounter\"></span><span id=\"vName\"></span><span id=\"vInfo\"></span></div>")
+            append("<div id=\"vBody\"></div>")
+            append("<div id=\"vTools\">")
+            append(tb("vPrev", "i-prev", str(R.string.share_web_prev)))
+            append(tb("vNext", "i-next", str(R.string.share_web_next)))
+            append(tb("vSlide", "i-slide", str(R.string.slideshow)))
+            append(tb("vRen", "i-pen", str(R.string.share_web_rename)))
+            append(tb("vDl", "i-dl", str(R.string.share_web_download)))
+            append(tb("vDel", "i-x", str(R.string.share_web_delete)))
+            append("<span class=\"spacer\"></span>")
+            append(tb("vFs", "i-fs", str(R.string.action_fullscreen)))
+            append(tb("vClose", "i-x", str(R.string.dialog_close)))
+            append("</div></div>")
+            append("<div id=\"textv\" class=\"hidden\"><div id=\"tTop\"><span class=\"tn\" id=\"tName\"></span>")
+            append(tb("tWrap", "i-wrap", str(R.string.viewer_wrap)))
+            append(tb("tEdit", "i-edit", str(R.string.viewer_edit)))
+            append(tb("tSave", "i-save", str(R.string.viewer_save)))
+            append(tb("tClose", "i-x", str(R.string.dialog_close)))
+            append("</div><textarea id=\"tArea\" spellcheck=\"false\"></textarea></div>")
+            append("<div id=\"toast\"></div>")
+            append("<script>window.TWIG_CFG=").append(configJson()).append(";")
+            append("window.TWIG_L=").append(labelsJson()).append(";</script>")
+            append("<script>").append(js).append("</script></body></html>")
         }
-        val check = if (writable) {
-            """<td class="ck"><input type="checkbox" class="sel" data-name="${attr(name)}"></td>"""
-        } else {
-            "" // Read-only shares have no checkbox column; leaving the cell empty would still take up column width for nothing
-        }
-        return """
-            <tr data-c="${cat.id}" data-name="${attr(name.lowercase())}"
-                data-size="${maxOf(0L, size)}" data-time="$mtime" data-dir="${if (isDir) 1 else 0}">
-              $check
-              <td class="ic">${icon(cat.icon)}</td>
-              <td class="nm"><a href="${attr(href)}"$prevAttr>${html(name)}</a></td>
-              <td class="sz">$sizeText</td>
-              <td class="dt">$timeText</td>
-              <td class="ac">$acts</td>
-            </tr>
-        """.trimIndent()
+        res.send(200, "text/html; charset=utf-8", body.toByteArray(Charsets.UTF_8))
     }
 
-    /** The little icon buttons at the end of each row; when [href] is non-null it is a download link, otherwise a button carrying data-name. */
-    private fun act(cls: String, sym: String, title: String, href: String? = null, name: String? = null): String =
-        if (href != null) {
-            """<a class="act $cls" href="${attr(href)}" download title="${attr(title)}">${icon(sym)}</a>"""
-        } else {
-            """<button class="act $cls" data-name="${attr(name.orEmpty())}" """ +
-                """title="${attr(title)}">${icon(sym)}</button>"""
+    /** One toolbar / viewer icon button; [iconId] names a symbol in [WebPage.SPRITE]. */
+    private fun tb(id: String, iconId: String, title: String): String =
+        "<button id=\"$id\" class=\"tb\" title=\"${attr(title)}\">${icon(iconId, "")}</button>"
+
+    private fun icon(id: String, cls: String): String =
+        if (cls.isEmpty()) "<svg><use href=\"#$id\"/></svg>" else "<svg class=\"$cls\"><use href=\"#$id\"/></svg>"
+
+    private fun configJson(): String = buildString {
+        append('{')
+        append("\"readOnly\":").append(cfg.readOnly).append(',')
+        append("\"csrfHeader\":").append(jsonStr(ShareHandler.CSRF_HEADER)).append(',')
+        append("\"label\":").append(jsonStr(scopeLabel()))
+        append('}')
+    }
+
+    private fun labelsJson(): String = buildString {
+        append('{')
+        var first = true
+        fun put(key: String, value: String) {
+            if (!first) append(','); first = false
+            append(jsonStr(key)).append(':').append(jsonStr(value))
         }
+        put("net", str(R.string.share_web_net_error))
+        put("readErr", str(R.string.share_web_read_error))
+        put("loading", str(R.string.share_web_loading))
+        put("selectHint", str(R.string.share_web_select_hint))
+        put("empty", str(R.string.share_web_empty))
+        put("newFolder", str(R.string.share_web_new_folder))
+        put("rename", str(R.string.share_web_rename))
+        put("del", str(R.string.share_web_delete))
+        put("delConfirm", str(R.string.share_web_confirm_delete))
+        put("copied", str(R.string.share_web_copied))
+        put("copy", str(R.string.strip_copy))
+        put("copyAsk", str(R.string.share_web_copy_ask))
+        put("move", str(R.string.strip_move))
+        put("moved", str(R.string.share_web_moved))
+        put("readonly", str(R.string.share_web_readonly))
+        put("uploading", str(R.string.share_web_uploading))
+        put("done", str(R.string.share_web_done))
+        put("failed", str(R.string.share_web_failed))
+        put("uploadFailed", str(R.string.share_web_upload_failed))
+        put("cancel", str(R.string.dialog_cancel))
+        put("ok", str(R.string.dialog_ok))
+        put("help", str(R.string.share_web_help))
+        put("helpBody", str(R.string.share_web_help_body))
+        put("reload", str(R.string.share_web_reload))
+        put("saveFailed", str(R.string.share_web_save_failed))
+        put("saved", str(R.string.viewer_saved))
+        put("truncated", str(R.string.share_web_truncated))
+        append('}')
+    }
 
-    private fun icon(id: String) = """<svg class="ic"><use href="#$id"/></svg>"""
-
-    /** Short label for the share scope, used as the first breadcrumb. */
     private fun scopeLabel(): String = when (val s = cfg.scope) {
         is ShareScope.Dir -> s.label
         ShareScope.AllSources -> str(R.string.share_scope_all)
     }
 
-    private fun page(
-        res: HttpResponder,
-        title: String,
-        crumbs: List<Pair<String, String>>,
-        rows: String,
-        writable: Boolean,
-        parent: String?,
-        stats: String,
-        error: String?,
-    ) {
-        // The first crumb is the share scope ("All sources" / shared directory
-        // name), **not the device name** — the device name is already in the
-        // top bar, and showing it again here would put the same word next to
-        // itself twice
-        val crumbHtml = buildString {
-            append("""<a href="/">${icon("i-home")}${html(scopeLabel())}</a>""")
-            for ((name, href) in crumbs) {
-                append("""<i>/</i><a href="${attr(href)}">${html(name)}</a>""")
+    // ---- JSON API ----
+
+    fun listJson(req: HttpRequest, res: HttpResponder) {
+        if (root.isVirtualRoot(req.path)) {
+            val entries = root.sources().joinToString(",") { s ->
+                "{\"name\":${jsonStr(s.segment)},\"label\":${jsonStr(s.label)},\"dir\":true,\"size\":-1,\"mtime\":0}"
             }
+            res.send(
+                200, JSON,
+                "{\"path\":\"/\",\"parent\":null,\"root\":${jsonStr(scopeLabel())},\"entries\":[$entries]}"
+                    .toByteArray(Charsets.UTF_8),
+            )
+            return
         }
-        val roChip = if (cfg.readOnly) {
-            """<span class="chip" title="${attr(str(R.string.share_web_readonly))}">""" +
-                """${icon("i-lock")}${html(str(R.string.share_mode_readonly))}</span>"""
-        } else {
-            ""
+        val dir = root.resolve(req.path)
+        if (dir == null || !dir.isDir) { jsonError(res, 404, "Not found"); return }
+        val children = runCatching { root.list(dir) }.getOrElse {
+            jsonError(res, 500, it.message ?: it::class.java.simpleName)
+            return
         }
-        val errorHtml = error?.let {
-            """<div class="err">${icon("i-x")}<span>${html(str(R.string.share_web_error, it))}</span></div>"""
-        } ?: ""
-        val tools = if (writable) {
-            """
-            <div class="tools">
-              <button id="pick" class="primary">${icon("i-up-arrow")}${html(str(R.string.share_web_upload))}</button>
-              <button id="mk">${icon("i-plus")}${html(str(R.string.share_web_new_folder))}</button>
-              <button id="delsel" class="danger" hidden>${icon("i-x")}<span></span></button>
-              <input type="file" id="files" multiple hidden>
-            </div>
-            <div id="drop">${html(str(R.string.share_web_drop_hint))}</div>
-            <div id="up"><div id="upname"></div><div id="bar"><div id="fill"></div></div></div>
-            """
-        } else {
-            ""
+        val sb = StringBuilder(64 + children.size * 48)
+        sb.append("{\"path\":").append(jsonStr(req.path))
+        val parent = parentOf(req.path)
+        sb.append(",\"parent\":").append(if (parent == null) "null" else jsonStr(parent))
+        sb.append(",\"root\":").append(jsonStr(scopeLabel()))
+        sb.append(",\"entries\":[")
+        children.forEachIndexed { i, f ->
+            if (i > 0) sb.append(',')
+            sb.append("{\"name\":").append(jsonStr(f.name))
+            sb.append(",\"dir\":").append(f.isDir)
+            sb.append(",\"size\":").append(if (f.isDir) -1L else maxOf(0L, f.size))
+            sb.append(",\"mtime\":").append(f.lastModified)
+            sb.append('}')
         }
-        val parentRow = parent?.let {
-            """<tr class="up">${if (writable) "<td class=\"ck\"></td>" else ""}""" +
-                """<td class="ic">${icon("i-up")}</td>""" +
-                """<td class="nm"><a href="${attr(it)}">${html(str(R.string.share_web_parent))}</a></td>""" +
-                """<td class="sz"></td><td class="dt"></td><td class="ac"></td></tr>"""
-        } ?: ""
-        val selHead = if (writable) """<th class="ck"><input type="checkbox" id="all"></th>""" else ""
-        val emptyHidden = if (rows.isEmpty() && error == null) "" else "hidden"
-        val body = """
-            ${WebPage.SPRITE}
-            <header>
-              <div class="hd">
-                <div class="brand">${icon("i-device")}<span>${html(cfg.nameOrModel())}</span></div>
-                $roChip
-              </div>
-              <nav class="crumbs">$crumbHtml</nav>
-            </header>
-            <main>
-              $errorHtml
-              $tools
-              <section class="card">
-                <div class="bar2">
-                  <input id="filter" type="search" placeholder="${attr(str(R.string.share_web_filter))}"
-                         autocomplete="off">
-                  <span id="stats">${html(stats)}</span>
-                </div>
-                <table id="t">
-                  <thead><tr>
-                    $selHead
-                    <th class="ic"></th>
-                    <th class="s" data-k="name"><span>${html(str(R.string.share_web_name))}</span></th>
-                    <th class="s sz" data-k="size"><span>${html(str(R.string.share_web_size))}</span></th>
-                    <th class="s dt" data-k="time"><span>${html(str(R.string.share_web_modified))}</span></th>
-                    <th class="ac"></th>
-                  </tr></thead>
-                  <tbody>$parentRow$rows</tbody>
-                </table>
-                <div id="empty" $emptyHidden>${html(str(R.string.share_web_empty))}</div>
-              </section>
-            </main>
-            <div id="lb"><button id="lbx">${icon("i-x")}</button>
-              <div id="lbbody"><div id="lbname"></div></div></div>
-            <div id="toast"></div>
-            <script>${WebPage.JS_COMMON}${if (writable) writeScript() else ""}</script>
-        """.trimIndent()
-        val doc = "<!doctype html><html><head><meta charset=\"utf-8\">" +
-            "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
-            "<meta name=\"color-scheme\" content=\"light dark\">" +
-            "<title>${html(title)}</title><style>${WebPage.CSS}</style></head><body>$body</body></html>"
-        res.send(200, "text/html; charset=utf-8", doc.toByteArray(Charsets.UTF_8))
+        sb.append("]}")
+        res.send(200, JSON, sb.toString().toByteArray(Charsets.UTF_8))
     }
 
-    /** The half of the script only present in writable shares (upload / new / rename / delete). */
-    private fun writeScript(): String = """
-        var drop=${'$'}('#drop'),upBox=${'$'}('#up'),fill=${'$'}('#fill'),upName=${'$'}('#upname'),
-            input=${'$'}('#files'),delsel=${'$'}('#delsel');
-        function post(op,body){var x=new XMLHttpRequest();
-          x.open('POST',location.pathname+'?op='+op);x.setRequestHeader('${ShareHandler.CSRF_HEADER}','1');
-          if(x.upload){x.upload.onprogress=function(e){if(e.lengthComputable){
-            upBox.style.display='block';fill.style.width=(e.loaded/e.total*100)+'%';}};}
-          x.onload=function(){upBox.style.display='none';fill.style.width='0';
-            if(x.status<300){location.reload();}
-            else{toast((x.responseText||'')+' ('+x.status+')',1);}};
-          x.onerror=function(){upBox.style.display='none';
-            toast(${jsStr(str(R.string.share_web_net_error))},1);};
-          x.send(body);}
-        function upload(fs){if(!fs||!fs.length)return;var fd=new FormData(),names=[];
-          for(var i=0;i<fs.length;i++){fd.append('f',fs[i],fs[i].name);names.push(fs[i].name);}
-          upName.textContent=names.join(', ');upBox.style.display='block';post('upload',fd);}
-        ${'$'}('#pick').onclick=function(){input.click();};
-        input.onchange=function(){upload(input.files);input.value='';};
-        ${'$'}('#mk').onclick=function(){
-          var n=prompt(${jsStr(str(R.string.share_web_new_folder))});if(!n)return;
-          var fd=new FormData();fd.append('name',n);post('mkdir',fd);};
-        ['dragenter','dragover'].forEach(function(e){
-          document.addEventListener(e,function(ev){ev.preventDefault();drop.classList.add('over');});});
-        ['dragleave','drop'].forEach(function(e){
-          document.addEventListener(e,function(ev){ev.preventDefault();drop.classList.remove('over');});});
-        document.addEventListener('drop',function(ev){upload(ev.dataTransfer.files);});
-        document.addEventListener('click',function(ev){
-          if(!ev.target.closest)return;var b;
-          if((b=ev.target.closest('.del'))){var n=b.getAttribute('data-name');
-            if(!confirm(${jsStr(str(R.string.share_web_confirm_delete))}+'\n'+n))return;
-            var fd=new FormData();fd.append('name',n);post('delete',fd);return;}
-          if((b=ev.target.closest('.rn'))){var o=b.getAttribute('data-name');
-            var v=prompt(${jsStr(str(R.string.share_web_new_name))},o);if(!v||v===o)return;
-            var f2=new FormData();f2.append('name',o);f2.append('to',v);post('rename',f2);return;}});
-        function selected(){return ${'$'}${'$'}('.sel:checked')
-          .map(function(c){return c.getAttribute('data-name');});}
-        function syncSel(){var n=selected().length;delsel.hidden=n===0;
-          delsel.querySelector('span').textContent=
-            ${jsStr(str(R.string.share_web_delete_selected))}+' ('+n+')';
-          ${'$'}${'$'}('.sel').forEach(function(c){
-            c.closest('tr').classList.toggle('sel-on',c.checked);});}
-        document.addEventListener('change',function(ev){
-          if(ev.target.id==='all'){${'$'}${'$'}('.sel').forEach(
-            function(c){if(!c.closest('tr').hidden)c.checked=ev.target.checked;});}
-          if(ev.target.classList.contains('sel')||ev.target.id==='all')syncSel();});
-        delsel.onclick=function(){var names=selected();if(!names.length)return;
-          if(!confirm(${jsStr(str(R.string.share_web_confirm_delete))}+'\n'+names.join('\n')))return;
-          var fd=new FormData();names.forEach(function(n){fd.append('name',n);});
-          post('delete',fd);};
-    """.trimIndent()
+    /** A text file for the inline viewer/editor; capped so a 4 GB log cannot be pulled into a browser. */
+    fun readText(req: HttpRequest, res: HttpResponder) {
+        val dir = root.resolve(req.path)
+        if (dir == null || !dir.isDir) { jsonError(res, 404, "Not found"); return }
+        val name = req.query["name"] ?: run { jsonError(res, 400, "Missing name"); return }
+        val file = runCatching { root.list(dir) }.getOrNull()?.firstOrNull { it.name == name }
+        if (file == null) { jsonError(res, 404, "Not found"); return }
+        if (file.isDir) { jsonError(res, 400, "Not a file"); return }
+        val bytes = runCatching {
+            FsRegistry.of(file).openInput(file).use { readAtMost(it, MAX_TEXT + 1) }
+        }.getOrElse { jsonError(res, 500, it.message ?: "Read failed"); return }
+        val truncated = bytes.size > MAX_TEXT
+        val slice = if (truncated) bytes.copyOf(MAX_TEXT) else bytes
+        val dec = TextCodec.decode(slice)
+        val body = StringBuilder(slice.size + 64)
+        body.append("{\"ok\":true,\"text\":").append(jsonStr(dec.text))
+        body.append(",\"charset\":").append(jsonStr(dec.charset?.name() ?: ""))
+        body.append(",\"bom\":").append(dec.bom != null)
+        body.append(",\"truncated\":").append(truncated).append('}')
+        res.send(200, JSON, body.toString().toByteArray(Charsets.UTF_8))
+    }
+
+    /**
+     * Streams the marked entries (or the whole current directory) as a zip.
+     *
+     * The selection arrives base64-encoded in one query parameter — `HttpRequest.query`
+     * holds one value per key, and file names may contain anything except `/` and NUL.
+     */
+    fun zip(req: HttpRequest, res: HttpResponder) {
+        val dir = root.resolve(req.path)
+        if (dir == null || !dir.isDir) { res.sendText(404, "Not found"); return }
+        val children = runCatching { root.list(dir) }.getOrElse {
+            res.sendText(500, it.message ?: "List failed"); return
+        }
+        val wanted = decodeSelection(req.query["sel"])
+        val items = if (wanted == null) children else wanted.mapNotNull { n -> children.firstOrNull { it.name == n } }
+        if (items.isEmpty()) { res.sendText(404, "Nothing to pack"); return }
+        val zipName = (dir.name.ifEmpty { "twig" }) + ".zip"
+        res.sendStream(
+            200, "application/zip", -1,
+            listOf(
+                "Content-Disposition: attachment; filename*=UTF-8''" + HttpServer.encodeSegment(zipName),
+                "X-Content-Type-Options: nosniff",
+            ),
+        ) { out ->
+            val zos = ZipOutputStream(out)
+            try {
+                for (item in items) addZipEntry(zos, item, item.name)
+                zos.finish()
+            } finally {
+                zos.flush()
+            }
+        }
+    }
+
+    private fun addZipEntry(zos: ZipOutputStream, file: XFile, name: String) {
+        if (file.isDir) {
+            zos.putNextEntry(ZipEntry("$name/"))
+            zos.closeEntry()
+            val kids = runCatching { FsRegistry.of(file).list(file) }.getOrNull() ?: return
+            for (k in kids) addZipEntry(zos, k, "$name/${k.name}")
+            return
+        }
+        zos.putNextEntry(ZipEntry(name))
+        try {
+            FsRegistry.of(file).openInput(file).use { input ->
+                val buf = ByteArray(1 shl 16)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    zos.write(buf, 0, n)
+                }
+            }
+        } finally {
+            zos.closeEntry()
+        }
+    }
+
+    private fun decodeSelection(sel: String?): List<String>? {
+        if (sel.isNullOrEmpty()) return null
+        val raw = runCatching { String(Base64.decode(sel, Base64.NO_WRAP), Charsets.UTF_8) }.getOrNull()
+            ?: return null
+        return raw.split('\n').map { it.trim('\r') }.filter { it.isNotEmpty() }
+    }
 
     // ---- Write operations (browser form) ----
 
     /**
-     * The browser-side write operations, distinguished by `?op=`:
-     *  - `upload`: multipart/form-data, **written as it arrives** (see
-     *    [Multipart]), no temporary file;
-     *  - `mkdir` / `delete` / `rename`: also multipart (the front-end uses
-     *    FormData everywhere, so there is one fewer encoding to handle).
-     *    `delete` can carry multiple `name` fields — that is the bulk delete.
+     * Browser-side writes, distinguished by `?op=`:
+     *  - `upload`: multipart/form-data, **written as it arrives** (see [Multipart]), no temporary file;
+     *  - `mkdir` / `delete` / `rename`: also multipart (the front-end uses FormData everywhere);
+     *  - `write`: save a text file from the inline editor, in the encoding it was read with;
+     *  - `copy` / `move`: transfer marked entries into `dst` (drag onto a tree folder).
      */
     fun post(req: HttpRequest, res: HttpResponder) {
         val dir = root.resolve(req.path)
@@ -392,6 +383,48 @@ class WebUi(
                 root.invalidate(dir.path)
                 res.sendText(200, "ok")
             }
+            "write" -> {
+                val f = fields(req.body, boundary)
+                val name = f["name"]?.firstOrNull()?.let { safeName(it) }
+                    ?: run { res.sendText(400, "Bad name"); return }
+                val text = f["text"]?.firstOrNull().orEmpty()
+                if (text.length > MAX_TEXT) { res.sendText(413, "Too large"); return }
+                val charset = f["charset"]?.firstOrNull()?.takeIf { it.isNotEmpty() }
+                    ?.let { runCatching { Charset.forName(it) }.getOrNull() } ?: Charsets.UTF_8
+                val bytes = text.toByteArray(charset)
+                val withBom = f["bom"]?.firstOrNull() == "1" && charset == Charsets.UTF_8
+                val existing = root.list(dir).firstOrNull { it.name == name }
+                if (existing?.isDir == true) { res.sendText(400, "Is a directory"); return }
+                SafeWrite.replace(fs, dir, name, existing) { out ->
+                    if (withBom) out.write(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()))
+                    out.write(bytes)
+                }
+                root.invalidate(dir.path)
+                res.sendText(200, "ok")
+            }
+            "copy", "move" -> {
+                val f = fields(req.body, boundary)
+                val dst = f["dst"]?.firstOrNull() ?: run { res.sendText(400, "Missing dst"); return }
+                val dest = root.resolve(dst) ?: run { res.sendText(404, "Destination not found"); return }
+                if (!dest.isDir) { res.sendText(400, "Destination is not a directory"); return }
+                if (!root.writable(dest) || !dest.canWrite) { res.sendText(403, "Destination is read-only"); return }
+                val names = f["name"].orEmpty().mapNotNull { safeName(it) }
+                if (names.isEmpty()) { res.sendText(400, "Bad name"); return }
+                val byName = root.list(dir).associateBy { it.name }
+                val items = names.mapNotNull { byName[it] }
+                if (items.isEmpty()) { res.sendText(404, "Not found"); return }
+                // A directory must not be copied into itself (or a subtree): the engine
+                // would recurse into what it is creating.
+                for (item in items) {
+                    if (dest.path == item.path || dest.path.startsWith(item.path.trimEnd('/') + "/")) {
+                        res.sendText(400, "Cannot copy into itself")
+                        return
+                    }
+                }
+                CopyEngine.transfer(items, dest, move = req.query["op"] == "move")
+                root.invalidateAll()
+                res.sendText(200, "ok")
+            }
             else -> res.sendText(400, "Unknown op")
         }
     }
@@ -412,7 +445,7 @@ class WebUi(
         return n
     }
 
-    /** Read all non-file fields at once (same name may repeat; bulk delete relies on this). */
+    /** Read all non-file fields at once (same name may repeat; bulk delete and copy rely on this). */
     private fun fields(body: InputStream, boundary: String): Map<String, List<String>> {
         val out = HashMap<String, MutableList<String>>()
         Multipart(body, boundary).forEachPart { name, filename, part ->
@@ -434,106 +467,54 @@ class WebUi(
         return b.trim('"')
     }
 
-    /**
-     * The file category — only drives the **icon and colour**.
-     *
-     * Classified by extension, not by MIME — at listing time only the name is
-     * in hand, and sniffing the header of every file to categorise them would
-     * mean dozens of extra IOs per directory page (dozens of round-trips on
-     * network sources).
-     */
-    private enum class Cat(val id: String, val icon: String) {
-        FOLDER("folder", "i-folder"),
-        IMAGE("image", "i-image"),
-        VIDEO("video", "i-video"),
-        AUDIO("audio", "i-audio"),
-        ARCHIVE("archive", "i-archive"),
-        APP("app", "i-app"),
-        DOC("doc", "i-doc"),
-        CODE("code", "i-code"),
-        FILE("file", "i-file"),
-        ;
-
-        companion object {
-            fun of(name: String): Cat = when (name.substringAfterLast('.', "").lowercase()) {
-                in IMAGE_EXT -> IMAGE
-                in VIDEO_EXT -> VIDEO
-                in AUDIO_EXT -> AUDIO
-                in ARCHIVE_EXT -> ARCHIVE
-                in APP_EXT -> APP
-                in DOC_EXT -> DOC
-                in CODE_EXT -> CODE
-                else -> FILE
-            }
-
-            private val IMAGE_EXT = setOf(
-                "jpg", "jpeg", "png", "gif", "webp", "bmp", "avif", "svg", "ico", "heic", "heif", "tif", "tiff",
-            )
-            private val VIDEO_EXT = setOf(
-                "mp4", "mkv", "avi", "mov", "wmv", "flv", "webm", "m4v", "ts", "m2ts", "rmvb", "3gp", "ogv",
-            )
-            private val AUDIO_EXT = setOf(
-                "mp3", "flac", "wav", "aac", "ogg", "m4a", "wma", "ape", "opus", "dsf", "dff",
-            )
-            private val ARCHIVE_EXT = setOf(
-                "zip", "7z", "rar", "tar", "gz", "bz2", "xz", "zst", "jar",
-                "tgz", "txz", "tbz", "tbz2",
-            )
-            private val APP_EXT = setOf("apk", "xapk", "apks", "aab")
-            private val DOC_EXT = setOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "md", "rtf", "epub")
-            private val CODE_EXT = setOf(
-                "kt", "kts", "java", "js", "ts", "json", "xml", "html", "htm", "css", "py",
-                "sh", "bash", "c", "cpp", "h", "hpp", "go", "rs", "rb", "php", "yml", "yaml",
-                "toml", "ini", "conf", "sql", "gradle", "properties",
-            )
+    private fun readAtMost(input: InputStream, limit: Int): ByteArray {
+        val buf = java.io.ByteArrayOutputStream(minOf(limit, 1 shl 16))
+        val chunk = ByteArray(1 shl 16)
+        var left = limit
+        while (left > 0) {
+            val n = input.read(chunk, 0, minOf(left, chunk.size))
+            if (n < 0) break
+            buf.write(chunk, 0, n)
+            left -= n
         }
+        return buf.toByteArray()
     }
 
-    /**
-     * Whether clicking a name should preview it inline, and which tag to use.
-     *
-     * **Decided separately from [Cat]**: the icon should be "this is a video",
-     * but the preview can only be one of the formats the browser can actually
-     * play. mkv/ape/heic are all perfectly valid video/audio/image formats,
-     * yet opening them in `<video>` is just a blank frame — in that case
-     * honestly letting them download is better than popping up a black box.
-     */
-    private fun previewKind(name: String): String? =
-        when (name.substringAfterLast('.', "").lowercase()) {
-            in PREVIEW_IMAGE -> "image"
-            in PREVIEW_VIDEO -> "video"
-            in PREVIEW_AUDIO -> "audio"
-            else -> null
-        }
+    private fun parentOf(path: String): String? {
+        val trimmed = path.trimEnd('/')
+        if (trimmed.isEmpty() || trimmed == "/") return null
+        val i = trimmed.lastIndexOf('/')
+        return if (i <= 0) "/" else trimmed.substring(0, i)
+    }
+
+    private fun jsonError(res: HttpResponder, status: Int, message: String) {
+        res.send(status, JSON, "{\"ok\":false,\"error\":${jsonStr(message)}}".toByteArray(Charsets.UTF_8))
+    }
 
     companion object {
-        // Per thread: pages are rendered on the HTTP worker threads concurrently, and
-        // SimpleDateFormat is not thread-safe (dates came out garbled under parallel requests).
-        private val DATE_FMT = object : ThreadLocal<SimpleDateFormat>() {
-            override fun initialValue() = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
-        }
-
-        // The formats browsers can actually be relied on to play (see previewKind)
-        private val PREVIEW_IMAGE = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "avif", "svg", "ico")
-        private val PREVIEW_VIDEO = setOf("mp4", "webm", "m4v", "ogv")
-        private val PREVIEW_AUDIO = setOf("mp3", "m4a", "aac", "ogg", "opus", "wav", "flac")
+        const val CSRF_HEADER = ShareHandler.CSRF_HEADER
+        private const val JSON = "application/json; charset=utf-8"
+        private const val MAX_TEXT = 2 * 1024 * 1024
 
         fun html(s: String): String = ShareHandler.xml(s)
 
         /** Attribute value: same escape set as text (including the quote), which is enough. */
         fun attr(s: String): String = ShareHandler.xml(s)
 
-        /** A string literal to be embedded in <script>. */
-        fun jsStr(s: String): String = buildString {
+        /** A JSON/JS string literal, safe inside `<script>` and JSON alike. */
+        fun jsonStr(s: String): String = buildString {
             append('"')
             for (c in s) when (c) {
                 '"' -> append("\\\"")
                 '\\' -> append("\\\\")
                 '\n' -> append("\\n")
                 '\r' -> append("\\r")
+                '\t' -> append("\\t")
                 '<' -> append("\\u003c") // do not let a </script> in the string end the script block early
                 '&' -> append("\\u0026")
-                else -> append(c)
+                '\u2028' -> append("\\u2028")
+                '\u2029' -> append("\\u2029")
+                else -> if (c < ' ') append("\\u%04x".format(c.code)) else append(c)
             }
             append('"')
         }
