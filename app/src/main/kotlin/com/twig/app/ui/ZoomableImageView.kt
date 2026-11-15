@@ -8,6 +8,8 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Region
 import android.graphics.drawable.Drawable
+import android.os.Handler
+import android.os.Looper
 import android.util.AttributeSet
 import android.animation.ValueAnimator
 import android.view.GestureDetector
@@ -92,6 +94,7 @@ class ZoomableImageView @JvmOverloads constructor(
     private val hiResViewRect = RectF()
     private val hiResPaint = Paint().apply { isFilterBitmap = true }
     private val hiResReq = Runnable { requestHiRes() }
+    private val handler = Handler(Looper.getMainLooper())
 
     /** Slideshow push-in; null when idle. Cancelled by touches and whenever the image changes. */
     private var kenBurns: ValueAnimator? = null
@@ -105,6 +108,7 @@ class ZoomableImageView @JvmOverloads constructor(
     private var pagePeek: PagePeek? = null
     private var peekDir = 0           // >0: preview on the right (next), <0: on the left (previous)
     private var peekFromX = Float.NaN // where the incoming picture starts after a committed drag
+    private var peekHeld = false      // the preview is sliding in and will be swapped for the picture
 
     /** A fitted image has nothing to pan, so a horizontal drag there pages instead. */
     private val pageable get() = imgW > 0f && imgW * scale <= width + 1f && imgH * scale <= height + 1f
@@ -314,28 +318,41 @@ class ZoomableImageView @JvmOverloads constructor(
         pageAxis = 0
         pageOffset = 0f
         flingVx = 0f
-        hidePeek()
         if (dir == 0) {
+            hidePeek()
             peekFromX = Float.NaN
             animate().translationX(0f).setDuration(PAGE_SPRING_MS).start()
             return
         }
-        // The incoming picture starts exactly where its preview was, so the commit has no jump.
-        peekFromX = (if (dir > 0) width.toFloat() else -width.toFloat()) + offset
-        // Ask for the next picture immediately and let the slide-out play while it loads; the
-        // incoming one resets this translation and slides in (animatePageIn). Waiting for the
-        // animation to end would only add 150 ms to every page turn and lose the turn if the
-        // user grabbed the picture in between.
-        animate()
-            .translationX(if (dir > 0) -width.toFloat() else width.toFloat())
-            .setDuration(PAGE_OUT_MS)
-            .start()
+        val outX = if (dir > 0) -width.toFloat() else width.toFloat()
+        val peekView = pagePeekView?.takeIf { pagePeek != null && it.visibility == View.VISIBLE }
+        if (peekView != null) {
+            // Slide the outgoing picture out and the preview into place together, then let the
+            // real picture take over at rest. Replacing the old picture first (what a plain
+            // slide-in does) leaves the opened half black — the flash this avoids.
+            peekHeld = true
+            animate().translationX(outX).setDuration(PAGE_OUT_MS).start()
+            peekView.animate().translationX(0f).setDuration(PAGE_OUT_MS).start()
+            handler.postDelayed({ onPage?.invoke(dir) }, PAGE_OUT_MS)
+            return
+        }
+        // No cached neighbour to show: slide the old picture away while the next one loads,
+        // then let it slide in from its side (animatePageIn).
+        animate().translationX(outX).setDuration(PAGE_OUT_MS).start()
         onPage?.invoke(dir)
     }
 
     /** Slide a freshly shown picture in from the side the manual swipe was heading to. */
     fun animatePageIn(dir: Int) {
         animate().cancel()
+        if (peekHeld) {
+            // The preview already travelled to the final position; this is the same picture at
+            // the same spot, so it simply replaces the preview without another animation.
+            peekHeld = false
+            translationX = 0f
+            hidePeek()
+            return
+        }
         translationX = if (!peekFromX.isNaN()) peekFromX
         else if (dir > 0) width.toFloat() else -width.toFloat()
         peekFromX = Float.NaN
@@ -348,6 +365,7 @@ class ZoomableImageView @JvmOverloads constructor(
 
     /** Drop any page transition: a failed load, autoplay, or the user grabbing the picture. */
     fun resetPageTransition() {
+        peekHeld = false
         clearPageTranslation()
         peekFromX = Float.NaN
     }

@@ -6,6 +6,7 @@ import android.graphics.Matrix
 import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewConfiguration
 import androidx.test.core.app.ApplicationProvider
 import com.twig.app.R
@@ -191,6 +192,28 @@ class ImageGestureTest {
         touch(MotionEvent.ACTION_MOVE, 160f to 200f)
         assertEquals(listOf(1, -1), asked)
         touch(MotionEvent.ACTION_UP, 160f to 200f)
+    }
+
+    @Test fun `a committed drag keeps the preview until the next picture takes over`() {
+        val asked = mutableListOf<Int>()
+        val peekView = PagePeekView(image.context)
+        image.pagePeekView = peekView
+        image.onPagePeek = { dir ->
+            asked += dir
+            ZoomableImageView.PagePeek(Bitmap.createBitmap(80, 80, Bitmap.Config.ARGB_8888), 0)
+        }
+        touch(MotionEvent.ACTION_DOWN, 300f to 200f)
+        touch(MotionEvent.ACTION_MOVE, 150f to 200f)
+        touch(MotionEvent.ACTION_UP, 150f to 200f)
+        assertEquals(listOf(1), asked)
+        assertEquals(View.VISIBLE, peekView.visibility)
+        // The page request waits for the preview to slide into place, so nothing swaps early.
+        assertEquals(0, pages)
+        idle(400)
+        assertEquals(1, pages)
+        image.animatePageIn(1)
+        assertEquals(View.GONE, peekView.visibility)
+        assertEquals(0f, image.translationX, .5f)
     }
 
     @Test fun `a short horizontal drag springs back without turning the page`() {
