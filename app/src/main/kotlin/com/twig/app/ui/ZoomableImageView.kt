@@ -13,8 +13,10 @@ import android.animation.ValueAnimator
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
+import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
+import android.widget.ImageView
 import androidx.appcompat.widget.AppCompatImageView
 
 /**
@@ -41,6 +43,19 @@ class ZoomableImageView @JvmOverloads constructor(
 
     /** Page-turn callback: dir=-1 previous, +1 next. */
     var onPage: ((Int) -> Unit)? = null
+
+    /** Neighbour preview for the page drag; asked when the drag starts or reverses. */
+    var onPagePeek: ((Int) -> PagePeek?)? = null
+
+    /**
+     * Full-screen sibling that shows the neighbour during a page drag. It has to be its own
+     * view: hardware rendering clips a view's canvas to its own bounds, and the neighbour is
+     * drawn outside this view's bounds.
+     */
+    var pagePeekView: ImageView? = null
+
+    /** A neighbour picture to draw beside the current one while dragging to page. */
+    class PagePeek(val bitmap: Bitmap, val rotation: Int)
 
     /**
      * Need a hi-res region: parameter is the visible area (with padding) as a rect
@@ -88,6 +103,9 @@ class ZoomableImageView @JvmOverloads constructor(
     private var flingVx = 0f          // horizontal velocity of the gesture, for a fast flick
     private var downRawX = 0f         // screen coordinates of the DOWN: see onScroll
     private var downRawY = 0f
+    private var pagePeek: PagePeek? = null
+    private var peekDir = 0           // >0: preview on the right (next), <0: on the left (previous)
+    private var peekFromX = Float.NaN // where the incoming picture starts after a committed drag
 
     /** A fitted image has nothing to pan, so a horizontal drag there pages instead. */
     private val pageable get() = imgW > 0f && imgW * scale <= width + 1f && imgH * scale <= height + 1f
@@ -154,6 +172,9 @@ class ZoomableImageView @JvmOverloads constructor(
                 // The picture follows the finger; the release decides whether it commits.
                 pageOffset = (e2.rawX - downRawX).coerceIn(-width.toFloat(), width.toFloat())
                 translationX = pageOffset
+                // Peek at the neighbour on the side the drag exposes: left → next, right → previous.
+                updatePagePeek(if (pageOffset < 0f) 1 else -1)
+                positionPeek()
                 return true
             }
             tx -= dx; ty -= dy; clampAndApply(); notifyViewport()
@@ -200,7 +221,7 @@ class ZoomableImageView @JvmOverloads constructor(
      */
     fun setImage(bmp: Bitmap, actual: Float = 1f, vector: Boolean = false) {
         stopKenBurns()
-        resetPageTransition()
+        clearPageTranslation()
         animatedImage = false
         clearHiRes()
         setImageBitmap(bmp)
@@ -214,7 +235,7 @@ class ZoomableImageView @JvmOverloads constructor(
     /** Animated frames share the ordinary pan/zoom matrix, without static region overlays. */
     fun setAnimatedImage(image: Drawable, actual: Float) {
         stopKenBurns()
-        resetPageTransition()
+        clearPageTranslation()
         clearHiRes()
         animatedImage = true
         vectorImage = false
@@ -283,9 +304,10 @@ class ZoomableImageView @JvmOverloads constructor(
      * ready, so the transition brackets the (possibly asynchronous) load.
      */
     private fun finishPageDrag() {
+        val offset = pageOffset
         val dir = when {
-            pageOffset < -width * PAGE_COMMIT_FRACTION -> 1
-            pageOffset > width * PAGE_COMMIT_FRACTION -> -1
+            offset < -width * PAGE_COMMIT_FRACTION -> 1
+            offset > width * PAGE_COMMIT_FRACTION -> -1
             flingVx < -PAGE_FLING_VX -> 1
             flingVx > PAGE_FLING_VX -> -1
             else -> 0
@@ -293,10 +315,14 @@ class ZoomableImageView @JvmOverloads constructor(
         pageAxis = 0
         pageOffset = 0f
         flingVx = 0f
+        hidePeek()
         if (dir == 0) {
+            peekFromX = Float.NaN
             animate().translationX(0f).setDuration(PAGE_SPRING_MS).start()
             return
         }
+        // The incoming picture starts exactly where its preview was, so the commit has no jump.
+        peekFromX = (if (dir > 0) width.toFloat() else -width.toFloat()) + offset
         // Ask for the next picture immediately and let the slide-out play while it loads; the
         // incoming one resets this translation and slides in (animatePageIn). Waiting for the
         // animation to end would only add 150 ms to every page turn and lose the turn if the
@@ -311,7 +337,9 @@ class ZoomableImageView @JvmOverloads constructor(
     /** Slide a freshly shown picture in from the side the manual swipe was heading to. */
     fun animatePageIn(dir: Int) {
         animate().cancel()
-        translationX = if (dir > 0) width.toFloat() else -width.toFloat()
+        translationX = if (!peekFromX.isNaN()) peekFromX
+        else if (dir > 0) width.toFloat() else -width.toFloat()
+        peekFromX = Float.NaN
         animate()
             .translationX(0f)
             .setDuration(PAGE_IN_MS)
@@ -321,8 +349,18 @@ class ZoomableImageView @JvmOverloads constructor(
 
     /** Drop any page transition: a failed load, autoplay, or the user grabbing the picture. */
     fun resetPageTransition() {
+        clearPageTranslation()
+        peekFromX = Float.NaN
+    }
+
+    /**
+     * Reset the view offset for a newly shown picture, keeping [peekFromX]: [setImage] runs
+     * before [animatePageIn] and the slide-in origin belongs to the drag that just ended.
+     */
+    private fun clearPageTranslation() {
         animate().cancel()
         translationX = 0f
+        hidePeek()
     }
 
     /** Deliver a hi-res region ([rect] must be the rectangle given when [onNeedHiRes] was issued). */
@@ -359,6 +397,60 @@ class ZoomableImageView @JvmOverloads constructor(
         canvas.concat(m) // same transform as the base bitmap, hi-res region falls into bitmap coordinates
         canvas.drawBitmap(h, null, r, hiResPaint)
         canvas.restore()
+    }
+
+    private fun updatePagePeek(dir: Int) {
+        if (dir == peekDir) return
+        peekDir = dir
+        pagePeek = onPagePeek?.invoke(dir)
+        val v = pagePeekView ?: return
+        val peek = pagePeek
+        if (peek == null || peek.bitmap.isRecycled) {
+            hidePeek()
+            return
+        }
+        if (v.tag !== peek.bitmap) {
+            v.setImageBitmap(peek.bitmap)
+            v.tag = peek.bitmap
+            v.imageMatrix = peekMatrix(peek)
+        }
+        v.visibility = View.VISIBLE
+        positionPeek()
+    }
+
+    /**
+     * Fit-and-rotate matrix for the neighbour, in its own full-screen view: the same transform
+     * `show()` bakes into the bitmap, applied here at draw time so a drag start costs nothing.
+     */
+    private fun peekMatrix(peek: PagePeek): Matrix {
+        val bmp = peek.bitmap
+        val rot = ((peek.rotation % 360) + 360) % 360
+        val rw = if (rot % 180 == 0) bmp.width else bmp.height
+        val rh = if (rot % 180 == 0) bmp.height else bmp.width
+        val s = minOf(width / rw.toFloat(), height / rh.toFloat())
+        return Matrix().apply {
+            postTranslate(width / 2f, height / 2f)
+            postRotate(rot.toFloat())
+            postScale(s, s)
+            postTranslate(-bmp.width / 2f, -bmp.height / 2f)
+        }
+    }
+
+    /** Slide the neighbour exactly into the gap the drag opened on its side. */
+    private fun positionPeek() {
+        val v = pagePeekView ?: return
+        if (v.visibility != View.VISIBLE) return
+        v.translationX = (if (peekDir > 0) width.toFloat() else -width.toFloat()) + pageOffset
+    }
+
+    private fun hidePeek() {
+        pagePeek = null
+        peekDir = 0
+        pagePeekView?.let {
+            it.visibility = View.GONE
+            it.setImageDrawable(null)
+            it.tag = null
+        }
     }
 
     /** Request a hi-res region after zoom/pan settles; drop it when zoomed back out so the bitmap isn't interpolated, saving memory. */

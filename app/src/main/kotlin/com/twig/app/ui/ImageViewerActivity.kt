@@ -138,6 +138,8 @@ class ImageViewerActivity : TwigActivity() {
         b.image.onTap = { toggleControls() }
         b.image.onLongPress = { showActions() }
         b.image.onPage = { dir -> scheduleHide(); go(dir, animate = true) }
+        b.image.onPagePeek = { dir -> pagePeek(dir) }
+        b.image.pagePeekView = b.peek
         b.image.onNeedHiRes = { rect, scale -> loadHiRes(rect, scale) }
         b.btnPrev.setOnClickListener { scheduleHide(); go(-1, animate = true) }
         b.btnNext.setOnClickListener { scheduleHide(); go(1, animate = true) }
@@ -279,6 +281,19 @@ class ImageViewerActivity : TwigActivity() {
         pendingPageAnim = if (animate) delta else 0
         pos = (pos + delta + order.size) % order.size
         loadCurrent() // the next auto-play tick is scheduled in onCurrentReady only after the current image finishes loading
+    }
+
+    /**
+     * The neighbour picture to show while dragging to page, or null when it is not in the
+     * bitmap cache (an animated GIF's frames, or a slow source): that side then shows the page
+     * background and the picture slides in when it is ready.
+     */
+    private fun pagePeek(dir: Int): ZoomableImageView.PagePeek? {
+        if (order.isEmpty()) return null
+        val i = order[(pos + dir + order.size) % order.size]
+        val d = cache.get(images[i].path) ?: return null
+        val extra = if (autoFit) screenFitRotation(d.bmp) else 0
+        return ZoomableImageView.PagePeek(d.bmp, (d.exifRot + extra) % 360)
     }
 
     private fun loadCurrent() {

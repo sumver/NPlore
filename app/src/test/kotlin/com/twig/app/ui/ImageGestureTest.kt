@@ -177,6 +177,22 @@ class ImageGestureTest {
         assertEquals(1, pages)
     }
 
+    @Test fun `dragging left previews the next picture and right the previous one`() {
+        val asked = mutableListOf<Int>()
+        image.onPagePeek = { dir ->
+            asked += dir
+            ZoomableImageView.PagePeek(Bitmap.createBitmap(80, 80, Bitmap.Config.ARGB_8888), 0)
+        }
+        touch(MotionEvent.ACTION_DOWN, 300f to 200f)
+        touch(MotionEvent.ACTION_MOVE, 240f to 200f)
+        assertEquals(listOf(1), asked)
+        touch(MotionEvent.ACTION_UP, 240f to 200f)
+        touch(MotionEvent.ACTION_DOWN, 100f to 200f)
+        touch(MotionEvent.ACTION_MOVE, 160f to 200f)
+        assertEquals(listOf(1, -1), asked)
+        touch(MotionEvent.ACTION_UP, 160f to 200f)
+    }
+
     @Test fun `a short horizontal drag springs back without turning the page`() {
         touch(MotionEvent.ACTION_DOWN, 300f to 200f)
         touch(MotionEvent.ACTION_MOVE, 280f to 200f)
