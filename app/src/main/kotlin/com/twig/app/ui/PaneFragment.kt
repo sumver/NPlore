@@ -1391,7 +1391,7 @@ class PaneFragment : Fragment() {
                 if (path.isEmpty()) return@setPositiveButton
                 if (mapMode) exitTreemap()
                 pendingScrollToCurrent = true
-                viewModel.revealUnder(rootKey, root, path)
+                viewModel.jumpToPath(path, rootKey, root)
             }
             .create()
         input.requestFocus()

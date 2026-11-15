@@ -1568,6 +1568,34 @@ class PaneViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Go to path (jump under a root) ----
 
+    /**
+     * Open a path typed into the path box.
+     *
+     * `/storage/...` goes through [revealPath] so it lands under the volume's own root
+     * row — the mount point above the folders cannot be listed at all, see
+     * [storageJumpPath]. Only a local pane qualifies: on a server the same path is a real
+     * directory of that server. Everything else keeps the classic descent under [rootKey].
+     */
+    fun jumpToPath(path: String, rootKey: String, root: XFile?) {
+        // On a server `/storage/...` is a real directory of that server: only a local pane
+        // gets the mount-point redirect.
+        val target = if (root?.scheme != "file") null
+            else storageJumpPath(path, StorageVolumes.internalRoots(getApplication()).firstOrNull())
+        if (target == null) {
+            revealUnder(rootKey, root, path.trim())
+            return
+        }
+        viewModelScope.launch {
+            // A pasted path may name a file: reveal its directory and focus that row.
+            val f = runCatching { withContext(io) { FsRegistry.of("file").stat(target) } }.getOrNull()
+            if (f == null) {
+                emitError(str(R.string.err_goto_missing, target.trimEnd('/').substringAfterLast('/')))
+                return@launch
+            }
+            if (f.isDir) revealPath(f) else revealPath(XFile("file", f.parentPath, isDir = true), focus = f)
+        }
+    }
+
     internal data class PathEditTarget(val key: String, val root: XFile, val path: String)
 
     /** Follow the visible branch, including favorites and mounted archive roots. */
