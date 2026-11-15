@@ -637,6 +637,10 @@ class MainActivity : TwigActivity(), PaneFragment.Host {
         s.asCompareIcon.scaleX = direction
         s.asTop.visibility = if (hideTitleBar) View.VISIBLE else View.GONE
         s.asTopDivider.visibility = if (hideTitleBar) View.VISIBLE else View.GONE
+        // The same two shortcuts live up here when the title bar is hidden; hiding them in
+        // settings removes them in both places (StripGrid skips GONE cells when laying out).
+        s.asTerm.visibility = if (Prefs.showTerminalEntry(this)) View.VISIBLE else View.GONE
+        s.asMusic.visibility = if (Prefs.showMusicEntry(this)) View.VISIBLE else View.GONE
         if (!hideTitleBar) return
         s.asSwapIcon.setImageResource(
             if (activeIndex == 0) R.drawable.ic_pane_to_right else R.drawable.ic_pane_to_left,
@@ -1269,14 +1273,18 @@ class MainActivity : TwigActivity(), PaneFragment.Host {
         syncMenuChecks(menu)
         // Without a master password, "Lock" is meaningless (locking wouldn't require a password to come back)
         menu.findItem(R.id.action_lock)?.isVisible = com.twig.app.secure.Secrets.hasMasterPassword(this)
-        // Terminal entry is always present: tapping with no sessions creates a fresh local shell (see TerminalActivity.handleIntent)
-        menu.add(0, MENU_TERMINAL, 0, getString(R.string.terminal_menu)).apply {
-            icon = ContextCompat.getDrawable(this@MainActivity, R.drawable.ic_terminal)
-            setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+        // Terminal entry is shown unless the user hid it: tapping with no sessions creates a fresh local shell (see TerminalActivity.handleIntent)
+        if (Prefs.showTerminalEntry(this)) {
+            menu.add(0, MENU_TERMINAL, 0, getString(R.string.terminal_menu)).apply {
+                icon = ContextCompat.getDrawable(this@MainActivity, R.drawable.ic_terminal)
+                setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+            }
         }
-        menu.add(0, MENU_MUSIC, 0, getString(R.string.music_menu)).apply {
-            icon = ContextCompat.getDrawable(this@MainActivity, R.drawable.ic_music_note)
-            setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+        if (Prefs.showMusicEntry(this)) {
+            menu.add(0, MENU_MUSIC, 0, getString(R.string.music_menu)).apply {
+                icon = ContextCompat.getDrawable(this@MainActivity, R.drawable.ic_music_note)
+                setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+            }
         }
         com.twig.app.ui.PaneSwitch.add(menu, b.toolbar, MENU_SWAP_PANE, activeIndex,
             onSwitch = { setActiveIndex(1 - activeIndex, animateSwitch = true) },

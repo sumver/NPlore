@@ -1283,6 +1283,9 @@
     <string name="restic_location_snapshot">Instantâneo</string>
     <string name="settings_hide_toolbar">Ocultar barra de ferramentas</string>
     <string name="settings_hide_toolbar_desc">Mostrar terminal, troca de painel, música e menu em uma coluna no topo da barra de ações</string>
+    <string name="settings_show_terminal_entry">Mostrar botão do terminal</string>
+    <string name="settings_show_music_entry">Mostrar botão de música</string>
+    <string name="settings_show_entry_desc">Na barra de título e, se ela estiver oculta, no topo do painel de ações</string>
     <string name="settings_start_videos_without_audio">Iniciar vídeos sem áudio</string>
     <string name="settings_start_videos_without_audio_desc">Desativar as faixas de áudio ao abrir um vídeo. Use o botão de faixa de áudio para ativar o som.</string>
     <string name="settings_current_user_internal_storage_only">Mostrar apenas o armazenamento interno do usuário atual</string>

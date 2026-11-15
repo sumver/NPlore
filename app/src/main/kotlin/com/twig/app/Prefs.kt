@@ -55,6 +55,24 @@ object Prefs {
         sp(ctx).edit().putBoolean("path_bar_at_bottom", bottom).apply()
     }
 
+    /**
+     * Title-bar shortcut visibility, default on. They only hide the entry: a long press on the
+     * terminal or music button keeps its quick action wherever the button is still shown, and
+     * neither feature goes away. With the title bar hidden the same two buttons live in the
+     * action strip's fixed top block, which follows these switches too.
+     */
+    fun showTerminalEntry(ctx: Context): Boolean = sp(ctx).getBoolean("show_terminal_entry", true)
+
+    fun setShowTerminalEntry(ctx: Context, on: Boolean) {
+        sp(ctx).edit().putBoolean("show_terminal_entry", on).apply()
+    }
+
+    fun showMusicEntry(ctx: Context): Boolean = sp(ctx).getBoolean("show_music_entry", true)
+
+    fun setShowMusicEntry(ctx: Context, on: Boolean) {
+        sp(ctx).edit().putBoolean("show_music_entry", on).apply()
+    }
+
     enum class BackAction { CLOSE, EXIT, UP, UP_EXIT }
 
     fun backAction(ctx: Context): BackAction {
@@ -706,7 +724,7 @@ object Prefs {
      * returning from settings, MainActivity recreates. */
     fun uiSignature(ctx: Context): String = listOf(
         density(ctx), textSize(ctx), thumbs(ctx), thumbsGrid(ctx), thumbsGridNames(ctx), gridCell(ctx), thumbsPlaybackProgress(ctx),
-        showHidden(ctx), currentUserInternalStorageOnly(ctx), rowDivider(ctx), autoTreeIndent(ctx), paneLayout(ctx), tapRowToSelect(ctx), sniffTypes(ctx), dateFormat(ctx), folderCounts(ctx), folderCountsLocalOnly(ctx), unixPermissions(ctx), unixPermissionsOctal(ctx), trashEnabled(ctx), toolbarAtBottom(ctx), hideTitleBarPortrait(ctx), hidePathBarSinglePane(ctx), pathBarAtBottom(ctx),
+        showHidden(ctx), currentUserInternalStorageOnly(ctx), rowDivider(ctx), autoTreeIndent(ctx), paneLayout(ctx), tapRowToSelect(ctx), sniffTypes(ctx), dateFormat(ctx), folderCounts(ctx), folderCountsLocalOnly(ctx), unixPermissions(ctx), unixPermissionsOctal(ctx), trashEnabled(ctx), toolbarAtBottom(ctx), hideTitleBarPortrait(ctx), hidePathBarSinglePane(ctx), pathBarAtBottom(ctx), showTerminalEntry(ctx), showMusicEntry(ctx),
     ).joinToString(",")
 
     /** Last active queue id (NOW or a named playlist), used by cold-start resume to locate the right list. */

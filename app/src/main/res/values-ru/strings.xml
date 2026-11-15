@@ -1319,6 +1319,9 @@
     <string name="restic_location_snapshot">Снимок</string>
     <string name="settings_hide_toolbar">Скрывать панель инструментов</string>
     <string name="settings_hide_toolbar_desc">Показывать терминал, переключение панелей, музыку и меню в один столбец вверху панели действий</string>
+    <string name="settings_show_terminal_entry">Показывать кнопку терминала</string>
+    <string name="settings_show_music_entry">Показывать кнопку музыки</string>
+    <string name="settings_show_entry_desc">В заголовке, а при скрытом заголовке — вверху панели действий</string>
     <string name="settings_start_videos_without_audio">Открывать видео без звука</string>
     <string name="settings_start_videos_without_audio_desc">Отключать аудиодорожки при открытии видео. Звук можно включить кнопкой выбора аудиодорожки.</string>
     <string name="settings_current_user_internal_storage_only">Только внутренняя память текущего пользователя</string>

@@ -291,6 +291,16 @@ class SettingsActivity : TwigActivity() {
             set = { Prefs.setToolbarAtBottom(this, it) },
         )
         switchRow(
+            getString(R.string.settings_show_terminal_entry), getString(R.string.settings_show_entry_desc),
+            get = { Prefs.showTerminalEntry(this) },
+            set = { Prefs.setShowTerminalEntry(this, it) },
+        )
+        switchRow(
+            getString(R.string.settings_show_music_entry), getString(R.string.settings_show_entry_desc),
+            get = { Prefs.showMusicEntry(this) },
+            set = { Prefs.setShowMusicEntry(this, it) },
+        )
+        switchRow(
             getString(R.string.settings_hide_path_bar_single_pane), getString(R.string.settings_hide_path_bar_single_pane_desc),
             get = { Prefs.hidePathBarSinglePane(this) },
             set = { Prefs.setHidePathBarSinglePane(this, it) },

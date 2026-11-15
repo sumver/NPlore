@@ -1282,6 +1282,9 @@
     <string name="restic_location_snapshot">Bản chụp</string>
     <string name="settings_hide_toolbar">Ẩn thanh công cụ</string>
     <string name="settings_hide_toolbar_desc">Hiển thị thiết bị đầu cuối, chuyển ngăn, nhạc và menu thành một cột ở đầu thanh thao tác</string>
+    <string name="settings_show_terminal_entry">Hiện nút terminal</string>
+    <string name="settings_show_music_entry">Hiện nút nhạc</string>
+    <string name="settings_show_entry_desc">Hiển thị trên thanh tiêu đề, và ở đầu bảng thao tác khi thanh tiêu đề bị ẩn</string>
     <string name="settings_start_videos_without_audio">Mở video không có âm thanh</string>
     <string name="settings_start_videos_without_audio_desc">Tắt các bản âm thanh khi mở video. Dùng nút bản âm thanh để bật tiếng.</string>
     <string name="settings_current_user_internal_storage_only">Chỉ hiển thị bộ nhớ trong của người dùng hiện tại</string>
