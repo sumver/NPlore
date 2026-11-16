@@ -486,7 +486,15 @@
     });
     document.addEventListener('click', function (ev) {
       if (!ev.target.closest || !ev.target.closest('.ctxmenu')) closeContextMenu();
-    });
+      // Non-modal dialogs: a click outside dismisses them and stops there, so the same
+      // click cannot also open a file or close the viewer underneath.
+      var dlg = $('dlg');
+      if (dlg.className.indexOf('hidden') >= 0) return;
+      if (ev.target.closest && ev.target.closest('#dlg')) return;
+      closeDlg();
+      ev.preventDefault();
+      ev.stopPropagation();
+    }, true);
     document.addEventListener('scroll', closeContextMenu, true);
     // drop files from the OS anywhere on the grid
     var grid = $('gridScroll');
@@ -911,7 +919,9 @@
   }
 
   function askBox(opts) {
-    $('cover').className = '';
+    // Non-modal on purpose: no dimming cover, and a click anywhere outside dismisses the
+    // box (that click is swallowed so it does not also act on the page). Deleting a file
+    // while looking at it should not lock the whole page until answered.
     $('dlg').className = 'dlg';
     $('dlgTitle').textContent = opts.title || '';
     $('dlgMsg').textContent = opts.msg || '';
@@ -939,6 +949,7 @@
       setTimeout(function () { inp.focus(); inp.select(); }, 30);
       inp.onkeydown = function (ev) {
         if (ev.keyCode === 13) { ev.preventDefault(); box.getElementsByTagName('button')[0].click(); }
+        else if (ev.keyCode === 27) { ev.preventDefault(); closeDlg(); }
       };
     }
     var first = box.getElementsByTagName('button');
