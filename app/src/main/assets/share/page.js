@@ -579,12 +579,18 @@
   /** Confirm and delete exactly these entries (toolbar, keyboard and the context menu all end here). */
   function askDeleteNames(names) {
     if (READ_ONLY || !S.writable || !names.length) return;
+    deleteNames(names, null);
+  }
+
+  /** Delete with confirmation; [after] runs after a successful delete (viewers update their own list). */
+  function deleteNames(names, after) {
     confirmBox(L.del || 'Delete',
       (L.delConfirm || 'Delete?') + '\n' + names.join('\n'),
       function () {
         post('delete', { name: names }, function (err) {
           if (err) { toast(err, true); return; }
           S.marked = {};
+          if (after) after();
           refreshSoon();
         });
       }, true);
@@ -598,8 +604,6 @@
   }
 
   function showContextMenu(ev, cell) {
-    ev.preventDefault();
-    closeContextMenu();
     var name = cell.getAttribute('data-name');
     var entry = findEntry(name);
     if (!entry) return;
@@ -617,6 +621,44 @@
     if (!READ_ONLY && S.writable) {
       items.push({ text: L.del || 'Delete', run: function () { askDeleteNames(names); } });
     }
+    openMenu(ev, items);
+  }
+
+  /** The menu of one file that is already open in a viewer: download / delete. */
+  function fileMenuItems(name) {
+    var items = [{ text: L.download || 'Download', run: function () { download(name); } }];
+    if (!READ_ONLY && S.writable) {
+      items.push({ text: L.del || 'Delete', run: function () {
+        deleteNames([name], function () { afterDeleteOpenFile(name); });
+      } });
+    }
+    return items;
+  }
+
+  /** Close whatever viewer shows [name] after it was deleted, or move it to the next file. */
+  function afterDeleteOpenFile(name) {
+    var v = S.viewer;
+    if (v) {
+      for (var i = 0; i < v.list.length; i++) {
+        if (v.list[i].name !== name) continue;
+        v.list.splice(i, 1);
+        if (i < v.index) v.index--;
+        else if (i === v.index && v.index >= v.list.length) v.index = v.list.length - 1;
+        break;
+      }
+      if (!v.list.length) { closeViewer(); return; }
+      if (v.index < 0) v.index = 0;
+      renderViewer();
+    }
+    if (S.text && S.text.name === name) {
+      $('textv').className = 'hidden';
+      S.text = null;
+    }
+  }
+
+  function openMenu(ev, items) {
+    ev.preventDefault();
+    closeContextMenu();
     if (!items.length) return;
     var m = document.createElement('div');
     m.id = 'ctxmenu';
@@ -1078,6 +1120,12 @@
     $('viewer').addEventListener('click', function (ev) {
       if (ev.target === $('vBody')) closeViewer();
     });
+    // right-click on the opened picture / video: download or delete it in place
+    $('vBody').addEventListener('contextmenu', function (ev) {
+      var v = S.viewer;
+      if (!v || !v.list[v.index]) return;
+      openMenu(ev, fileMenuItems(v.list[v.index].name));
+    });
   }
 
   // ---------- text viewer ----------
@@ -1129,6 +1177,14 @@
       });
     };
     $('tSave').className = 'tb hidden';
+    // right-click in the opened text file: download or delete (while editing, keep the
+    // browser's own copy/paste menu)
+    $('textv').addEventListener('contextmenu', function (ev) {
+      if (!S.text) return;
+      var area = $('tArea');
+      if (!area.readOnly && ev.target === area) return;
+      openMenu(ev, fileMenuItems(S.text.name));
+    });
   }
 
   // ---------- keyboard ----------
