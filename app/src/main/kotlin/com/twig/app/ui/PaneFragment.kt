@@ -2436,10 +2436,11 @@ class PaneFragment : Fragment() {
             dirMenu(node)
             return
         }
-        // Tree-node-only items (Select / Properties / Refresh / Open as archive) + the generic items shared with the treemap.
+        // Tree-node-only items (Select / Refresh / Open as archive) + the generic items
+        // shared with the treemap; the four shortcuts sit in the quick row (see
+        // [quickActions]), so they are not repeated in the list.
         val actions = ArrayList<MenuAct>()
         actions.item(getString(R.string.action_select), R.drawable.ic_sel_check) { adapter.toggleSelection(node) }
-        actions.item(getString(R.string.file_info), R.drawable.ic_info) { viewModel.toggleInfo(node) }
         if (node.expandable) {
             actions.item(getString(R.string.action_refresh), R.drawable.ic_refresh) { viewModel.refreshNode(node) }
         }
@@ -2452,10 +2453,40 @@ class PaneFragment : Fragment() {
                 viewModel.openAsArchive(node)
             }
         }
-        actions += commonFileActions(node.file, sourceNode = node)
-        showActionMenu(requireContext(), node.file.name, actions) {
+        actions += commonFileActions(
+            node.file,
+            includeCopy = false,
+            includeRename = false,
+            includeDelete = false,
+            sourceNode = node,
+        )
+        showActionMenu(requireContext(), node.file.name, actions, quick = quickActions(node)) {
             noteSourceDirs(listOf(node.file))
         }
+    }
+
+    /**
+     * The shortcut row shared by the directory and file long-press menus: copy, rename,
+     * delete and properties, equal-width across the top of the dialog.
+     *
+     * Copy is pure read-source and always offered; rename and delete need a mutable source
+     * (media servers, restic, archives and the git view drop them instead of offering an
+     * action that only errors out).
+     */
+    private fun quickActions(node: PaneViewModel.FileNode): ArrayList<MenuAct> {
+        val file = node.file
+        val quick = ArrayList<MenuAct>()
+        quick.item(getString(R.string.strip_copy), R.drawable.ic_copy) {
+            performCopy(listOf(file), move = false)
+        }
+        if (file.isMutable()) {
+            quick.item(getString(R.string.action_rename), R.drawable.ic_rename) { performRename(file) }
+            quick.item(getString(R.string.strip_delete), R.drawable.ic_delete, DANGER) {
+                performDelete(listOf(file))
+            }
+        }
+        quick.item(getString(R.string.file_info), R.drawable.ic_info) { viewModel.toggleInfo(node) }
+        return quick
     }
 
     /**
@@ -2472,17 +2503,7 @@ class PaneFragment : Fragment() {
      */
     private fun dirMenu(node: PaneViewModel.FileNode) {
         val file = node.file
-        val quick = ArrayList<MenuAct>()
-        quick.item(getString(R.string.strip_copy), R.drawable.ic_copy) {
-            performCopy(listOf(file), move = false)
-        }
-        if (file.isMutable()) {
-            quick.item(getString(R.string.action_rename), R.drawable.ic_rename) { performRename(file) }
-            quick.item(getString(R.string.strip_delete), R.drawable.ic_delete, DANGER) {
-                performDelete(listOf(file))
-            }
-        }
-        quick.item(getString(R.string.file_info), R.drawable.ic_info) { viewModel.toggleInfo(node) }
+        val quick = quickActions(node)
 
         val actions = ArrayList<MenuAct>()
         viewModel.favoriteFrom(file)?.let { fav ->
