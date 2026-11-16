@@ -108,6 +108,12 @@ fun showActionMenu(
         }
     }
     dialog.show()
+    // The platform dialog stretches to its content's intrinsic width, which a four-icon
+    // shortcut row plus long labels pushes almost edge to edge. Keep it a comfortable
+    // menu width instead.
+    val dm = ctx.resources.displayMetrics
+    val width = minOf((dm.widthPixels * 0.74f).toInt(), (300 * dm.density).toInt())
+    dialog.window?.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
 }
 
 /** A dedicated layer so unit tests can grab the view directly (the layout uses `?attr/dialogPreferredPadding`, and missing that attribute makes inflate crash on the spot — by which time the menu is already in the user's hand). */
