@@ -72,7 +72,7 @@ class WebUi(
             append("<style>").append(css).append("</style></head><body>")
             append(WebPage.SPRITE)
             append("<div id=\"top\">")
-            append("<svg style=\"width:17px;height:17px;fill:#fff\"><use href=\"#i-device\"/></svg>")
+            append("<svg><use href=\"#i-device\"/></svg>")
             append("<span id=\"title\">Twig</span>")
             append("<span id=\"dev\">").append(html(device)).append("</span>")
             append("<button id=\"menuBtn\" title=\"").append(attr(str(R.string.share_web_help)))

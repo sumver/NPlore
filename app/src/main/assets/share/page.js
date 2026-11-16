@@ -220,7 +220,7 @@
       S.focus = null;
       renderGrid();
       syncTree();
-      setInfo(dirUrl(p));
+      setInfo(p);
     });
   }
 
@@ -466,7 +466,7 @@
       S.marker = !S.marker;
       if (!S.marker) S.marked = {};
       renderGrid();
-      setInfo(S.marker ? (L.selectHint || '') : dirUrl(S.path));
+      setInfo(S.marker ? (L.selectHint || '') : S.path);
     };
     $('bRefresh').onclick = function () { S.treeKids = {}; load(); };
     $('bTree').onclick = function () { $('treePane').className = $('treePane').className === 'open' ? '' : 'open'; };
