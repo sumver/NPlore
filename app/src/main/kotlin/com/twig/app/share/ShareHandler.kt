@@ -108,6 +108,7 @@ class ShareHandler(
             "list" -> { ui.listJson(req, res); return }
             "read" -> { ui.readText(req, res); return }
             "zip" -> { ui.zip(req, res); return }
+            "thumb" -> { ui.thumb(req, res); return }
         }
         if (root.isVirtualRoot(req.path)) {
             ui.renderSources(res)

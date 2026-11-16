@@ -1,15 +1,21 @@
 package com.twig.app.share
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.util.Base64
+import android.util.LruCache
+import com.twig.app.OpenFiles
 import com.twig.app.R
 import com.twig.app.TextCodec
+import com.twig.app.ui.FileIcons
+import com.twig.app.ui.Thumbs
 import com.twig.core.CopyEngine
 import com.twig.core.FsRegistry
 import com.twig.core.SafeWrite
 import com.twig.core.XFile
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
-import java.io.OutputStream
 import java.nio.charset.Charset
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -313,6 +319,65 @@ class WebUi(
         return raw.split('\n').map { it.trim('\r') }.filter { it.isNotEmpty() }
     }
 
+    /**
+     * A cover for one grid cell — image, video frame or APK icon — so the browser does not
+     * have to open a file to recognise it.
+     *
+     * Blocking on purpose: this runs on an HTTP worker thread, and [Thumbs] is the app's own
+     * engine (memory cache → disk cache → generate), so the share page pays exactly the same
+     * cost as the app's own grid. Encoded bytes are cached by path+size+mtime and the
+     * response carries `Last-Modified` + a day of caching, so a reload does not re-encode.
+     */
+    fun thumb(req: HttpRequest, res: HttpResponder) {
+        val dir = root.resolve(req.path)
+        if (dir == null || !dir.isDir) { res.sendText(404, "Not found"); return }
+        val name = req.query["name"] ?: run { res.sendText(400, "Missing name"); return }
+        val file = runCatching { root.list(dir) }.getOrNull()?.firstOrNull { it.name == name }
+        if (file == null || file.isDir) { res.sendText(404, "Not found"); return }
+        val isApk = OpenFiles.isApk(file) || OpenFiles.isApkBundle(file)
+        val isMedia = !isApk && (OpenFiles.isImage(file) || OpenFiles.isVideo(file))
+        if (!isApk && !isMedia) { res.sendText(404, "No preview"); return }
+        val key = file.scheme + ":" + file.path + ":" + file.size + ":" + file.lastModified + ":" + isApk
+        val hit = thumbCache.get(key)
+        if (hit != null) { sendThumb(res, file, hit.first, hit.second); return }
+        val made = if (isApk) apkThumb(file) else coverThumb(file)
+        if (made == null) { res.sendText(404, "No preview"); return }
+        thumbCache.put(key, made)
+        sendThumb(res, file, made.first, made.second)
+    }
+
+    private fun sendThumb(res: HttpResponder, file: XFile, type: String, bytes: ByteArray) {
+        val extra = ArrayList<String>()
+        if (file.lastModified > 0) extra += "Last-Modified: " + HttpResponder.httpDate(file.lastModified)
+        extra += "Cache-Control: private, max-age=86400"
+        res.send(200, type, bytes, extra)
+    }
+
+    /** Image / video cover from [Thumbs]; PNG when the bitmap has transparency, JPEG otherwise. */
+    private fun coverThumb(file: XFile): Pair<String, ByteArray>? {
+        val bmp = Thumbs.loadNow(ctx, file) ?: return null
+        val out = ByteArrayOutputStream()
+        return if (bmp.hasAlpha()) {
+            if (!bmp.compress(Bitmap.CompressFormat.PNG, 100, out)) return null
+            "image/png" to out.toByteArray()
+        } else {
+            if (!bmp.compress(Bitmap.CompressFormat.JPEG, 82, out)) return null
+            "image/jpeg" to out.toByteArray()
+        }
+    }
+
+    /** The APK's own icon, drawn into a 96 px tile (the package icon has no fixed size). */
+    private fun apkThumb(file: XFile): Pair<String, ByteArray>? {
+        val drawable = FileIcons.loadNow(ctx, file) ?: return null
+        val size = 96
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        drawable.setBounds(0, 0, size, size)
+        drawable.draw(Canvas(bmp))
+        val out = ByteArrayOutputStream()
+        if (!bmp.compress(Bitmap.CompressFormat.PNG, 100, out)) return null
+        return "image/png" to out.toByteArray()
+    }
+
     // ---- Write operations (browser form) ----
 
     /**
@@ -495,6 +560,11 @@ class WebUi(
         const val CSRF_HEADER = ShareHandler.CSRF_HEADER
         private const val JSON = "application/json; charset=utf-8"
         private const val MAX_TEXT = 2 * 1024 * 1024
+
+        /** Encoded covers, keyed by path+size+mtime; 12 MB is ~1000 grid cells. */
+        private val thumbCache = object : LruCache<String, Pair<String, ByteArray>>(12 * 1024 * 1024) {
+            override fun sizeOf(key: String, value: Pair<String, ByteArray>) = value.second.size
+        }
 
         fun html(s: String): String = ShareHandler.xml(s)
 

@@ -241,6 +241,28 @@ object FileIcons {
      */
     fun bindApp(view: ImageView, pkg: String) = fill(view, "pkg:$pkg")
 
+    /**
+     * Blocking special icon for callers without a view (the WiFi share page draws APK icons
+     * into its own thumbnails). Same cache and loader as [bind]; null when this file has no
+     * special icon, in which case the page keeps its generic type icon.
+     */
+    fun loadNow(ctx: Context, file: XFile): Drawable? {
+        val source = when {
+            file.scheme == com.twig.app.AppsFileSystem.SCHEME ->
+                appPackageOf(file)?.let { "pkg:$it" } ?: return null
+            OpenFiles.isApk(file) && file.scheme == "file" -> file.path
+            OpenFiles.isApkBundle(file) && file.scheme == "file" -> "bundle:${file.path}"
+            else -> return null
+        }
+        val key = if (file.scheme == "file" && (OpenFiles.isApk(file) || OpenFiles.isApkBundle(file))) {
+            "$source:${file.size}:${file.lastModified}"
+        } else source
+        synchronized(cache) { cache[key]?.let { return it } }
+        val d = runCatching { load(ctx.applicationContext, source) }.getOrNull()
+        synchronized(cache) { cache[key] = d }
+        return d
+    }
+
     private fun fill(view: ImageView, key: String, source: String = key) {
         view.tag = key
         synchronized(cache) {

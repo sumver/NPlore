@@ -66,6 +66,10 @@
   function fileUrl(dir, name) {
     return dirUrl(dir) + encodeURIComponent(name);
   }
+  function thumbUrl(entry) {
+    return dirUrl(S.path) + '?op=thumb&name=' + encodeURIComponent(entry.name) +
+      '&v=' + (entry.size || 0) + '-' + (entry.mtime || 0);
+  }
 
   // ---------- small helpers ----------
 
@@ -256,11 +260,17 @@
       marked = !!S.marked[e.name];
       selected = marked || (!S.marker && S.focus === e.name);
       var disp = e.label || e.name;
-      html.push('<div class="cell ' + (e.dir ? 'dir' : kindOf(e.name)) +
+      var kind = kindOf(e.name);
+      var pic = !e.dir && (kind === 'image' || kind === 'video' || kind === 'app')
+        ? '<div class="cimg">' + icon(iconOf(e)) +
+          '<img class="thumb" loading="lazy" alt="" src="' + thumbUrl(e) +
+          '" onerror="this.style.display=\'none\'"></div>'
+        : icon(iconOf(e));
+      html.push('<div class="cell ' + (e.dir ? 'dir' : kind) +
         (selected ? ' sel' : '') + (marked ? ' checked' : '') +
         '" data-name="' + esc(e.name) + '" data-dir="' + (e.dir ? '1' : '0') + '" draggable="true">' +
         '<input type="checkbox" class="ck"' + (marked ? ' checked' : '') + ' tabindex="-1">' +
-        icon(iconOf(e)) +
+        pic +
         '<div class="cn">' + esc(disp) + '</div>' +
         '<div class="cm">' + esc(e.dir ? '' : fmtSize(e.size)) + '</div>' +
         '</div>');

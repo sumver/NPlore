@@ -315,6 +315,35 @@ object Thumbs {
      * already showing", not "wait for one to be generated". */
     fun cached(file: XFile): Bitmap? = mem.get(keyOf(file))
 
+    /**
+     * Blocking thumbnail for callers that are not a view — the WiFi share page asks for a
+     * cover per grid cell and answers the request directly. Runs the same memory → disk →
+     * generate chain as [bind], including the failure cooldown and blacklist, so a share
+     * cannot spin on a broken file any more than the app's own grid can.
+     *
+     * ★ Must be called on a worker thread: video generation can take seconds.
+     */
+    fun loadNow(ctx: Context, file: XFile): Bitmap? {
+        if (!canThumb(file)) return null
+        val key = keyOf(file)
+        mem.get(key)?.let { return it }
+        if (recentlyFailed(ctx, key)) return null
+        if (!eligible(ctx, file)) { failed[key] = System.currentTimeMillis(); return null }
+        val app = ctx.applicationContext
+        val bmp = runCatching { load(app, file, key) }.getOrNull()
+        if (bmp == null) {
+            failed[key] = System.currentTimeMillis()
+            val count = (failCount[key] ?: 0) + 1
+            failCount[key] = count
+            if (count >= BLACKLIST_THRESHOLD) addToBlacklist(app, key)
+        } else {
+            failed.remove(key)
+            failCount.remove(key)
+            mem.put(key, bmp)
+        }
+        return bmp
+    }
+
     /** Whether this entry's source can provide its own cover (Jellyfin / Emby poster). */
     /** Source has its own cover (media-server poster); whether a directory produces an image and whether a file uses the poster aspect ratio both depend on this. */
     fun hasCover(f: XFile): Boolean =
