@@ -2,10 +2,14 @@ package com.twig.app.ui
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.TextView
 import androidx.annotation.ColorRes
 import androidx.annotation.DrawableRes
 import androidx.appcompat.app.AlertDialog
@@ -50,14 +54,60 @@ fun MutableList<MenuAct>.item(
 }
 
 /** Pop up the menu; selecting an item runs its action immediately. */
-fun showActionMenu(ctx: Context, title: CharSequence, actions: List<MenuAct>, onSelected: (() -> Unit)? = null) {
-    AlertDialog.Builder(ctx)
-        .setTitle(title)
-        .setAdapter(menuAdapter(ctx, actions)) { _, w ->
+fun showActionMenu(
+    ctx: Context,
+    title: CharSequence,
+    actions: List<MenuAct>,
+    /**
+     * Shortcuts shown as an equal-width icon row above the list (the directory menu's
+     * copy / rename / delete / properties). Empty = the classic title + list dialog.
+     */
+    quick: List<MenuAct> = emptyList(),
+    onSelected: (() -> Unit)? = null,
+) {
+    val builder = AlertDialog.Builder(ctx).setTitle(title)
+    if (quick.isEmpty()) {
+        builder.setAdapter(menuAdapter(ctx, actions)) { _, w ->
             onSelected?.invoke()
             actions[w].run()
+        }.show()
+        return
+    }
+    val view = LayoutInflater.from(ctx).inflate(R.layout.dialog_action_menu, null)
+    val row = view.findViewById<LinearLayout>(R.id.quick_row)
+    for (act in quick) {
+        val cell = LayoutInflater.from(ctx).inflate(R.layout.item_menu_quick, row, false)
+        cell.findViewById<ImageView>(R.id.icon).apply {
+            setImageResource(act.icon)
+            imageTintList = ColorStateList.valueOf(ContextCompat.getColor(context, act.tint))
         }
-        .show()
+        cell.findViewById<TextView>(R.id.label).text = act.label
+        row.addView(cell)
+    }
+    val list = view.findViewById<ListView>(R.id.list)
+    list.adapter = menuAdapter(ctx, actions)
+    if (actions.isEmpty()) {
+        list.visibility = View.GONE
+    } else {
+        // Keep the list scrollable: six 48 dp rows at most, fewer when the menu is short.
+        val rowPx = (48 * ctx.resources.displayMetrics.density).toInt()
+        val height = minOf(actions.size * rowPx, 6 * rowPx)
+        list.layoutParams = list.layoutParams.apply { this.height = height }
+    }
+    val dialog = builder.setView(view).create()
+    list.setOnItemClickListener { _, _, position, _ ->
+        dialog.dismiss()
+        onSelected?.invoke()
+        actions[position].run()
+    }
+    for (i in 0 until row.childCount) {
+        row.getChildAt(i).setOnClickListener {
+            dialog.dismiss()
+            onSelected?.invoke()
+            quick[i].run()
+        }
+    }
+    dialog.show()
 }
 
 /** A dedicated layer so unit tests can grab the view directly (the layout uses `?attr/dialogPreferredPadding`, and missing that attribute makes inflate crash on the spot — by which time the menu is already in the user's hand). */

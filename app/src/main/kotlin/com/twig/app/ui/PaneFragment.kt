@@ -2431,6 +2431,11 @@ class PaneFragment : Fragment() {
             showBatchMenu(selItems)
             return
         }
+        // A directory has its own menu: the four most-used actions sit in a quick row.
+        if (node.file.isDir) {
+            dirMenu(node)
+            return
+        }
         // Tree-node-only items (Select / Properties / Refresh / Open as archive) + the generic items shared with the treemap.
         val actions = ArrayList<MenuAct>()
         actions.item(getString(R.string.action_select), R.drawable.ic_sel_check) { adapter.toggleSelection(node) }
@@ -2447,25 +2452,66 @@ class PaneFragment : Fragment() {
                 viewModel.openAsArchive(node)
             }
         }
-        if (node.file.isDir) {
-            // Operate directly on this directory, independent of currentDir — works even if not yet expanded / not yet selected (so we can create / run treemap analysis here).
-            // ★ Both "New" entries have to check writability: on read-only sources (media server / restic / archive / git view …) we currently
-            // still expose the entry and a tap only errors out. Previously only "New text file" had the check.
-            if (node.file.isWritableDir()) {
-                actions.item(getString(R.string.action_new_folder), R.drawable.ic_new_folder) {
-                    performNewFolder(node.file)
-                }
-                actions.item(getString(R.string.action_new_text), R.drawable.ic_file_doc) {
-                    performNewTextFile(node.file)
-                }
-            }
-            actions.item(getString(R.string.strip_map), R.drawable.ic_treemap) { enterTreemap(node.file) }
-            actions.item(getString(R.string.strip_search), R.drawable.ic_search) { promptSearch(node.file) }
-        }
         actions += commonFileActions(node.file, sourceNode = node)
         showActionMenu(requireContext(), node.file.name, actions) {
             noteSourceDirs(listOf(node.file))
         }
+    }
+
+    /**
+     * Long-press menu for an ordinary directory.
+     *
+     * The four actions this menu is opened for most often — copy, rename, delete,
+     * properties — sit in a quick row above the list (equal-width icon buttons). The list
+     * below starts with the bookmark and the creation/search entries, then the remaining
+     * tree actions keep their previous order.
+     *
+     * The "new" entries still check writability: read-only sources (media server / restic /
+     * archive / git view …) must not offer a creation entry that only errors out. Rename and
+     * delete are likewise left out of the quick row for those sources.
+     */
+    private fun dirMenu(node: PaneViewModel.FileNode) {
+        val file = node.file
+        val quick = ArrayList<MenuAct>()
+        quick.item(getString(R.string.strip_copy), R.drawable.ic_copy) {
+            performCopy(listOf(file), move = false)
+        }
+        if (file.isMutable()) {
+            quick.item(getString(R.string.action_rename), R.drawable.ic_rename) { performRename(file) }
+            quick.item(getString(R.string.strip_delete), R.drawable.ic_delete, DANGER) {
+                performDelete(listOf(file))
+            }
+        }
+        quick.item(getString(R.string.file_info), R.drawable.ic_info) { viewModel.toggleInfo(node) }
+
+        val actions = ArrayList<MenuAct>()
+        viewModel.favoriteFrom(file)?.let { fav ->
+            actions.item(getString(R.string.action_add_favorite), R.drawable.ic_star) {
+                viewModel.addFavorite(fav)
+                toast(getString(R.string.msg_added_favorite))
+            }
+        }
+        if (file.isWritableDir()) {
+            actions.item(getString(R.string.action_new_text), R.drawable.ic_file_doc) { performNewTextFile(file) }
+            actions.item(getString(R.string.action_new_folder), R.drawable.ic_new_folder) { performNewFolder(file) }
+        }
+        actions.item(getString(R.string.strip_search), R.drawable.ic_search) { promptSearch(file) }
+        actions.item(getString(R.string.action_select), R.drawable.ic_sel_check) { adapter.toggleSelection(node) }
+        if (node.expandable) {
+            actions.item(getString(R.string.action_refresh), R.drawable.ic_refresh) { viewModel.refreshNode(node) }
+        }
+        actions.item(getString(R.string.strip_map), R.drawable.ic_treemap) { enterTreemap(file) }
+        actions += commonFileActions(
+            file,
+            includeDelete = false,
+            includeCopy = false,
+            includeRename = false,
+            includeFavorite = false,
+            sourceNode = node,
+        )
+        showActionMenu(requireContext(), file.name, actions, onSelected = {
+            noteSourceDirs(listOf(file))
+        }, quick = quick)
     }
 
     /** Deleted entries remain read-only; inspection and export use their virtual source. */
@@ -2567,6 +2613,7 @@ class PaneFragment : Fragment() {
         includeFavorite: Boolean = true,
         includeShell: Boolean = true,
         includeCopy: Boolean = includeEdit,
+        includeRename: Boolean = includeEdit,
         sourceNode: PaneViewModel.FileNode? = null,
     ): ArrayList<MenuAct> {
         val actions = ArrayList<MenuAct>()
@@ -2666,7 +2713,9 @@ class PaneFragment : Fragment() {
                 performCompress(listOf(file))
             }
             if (mutable) {
-                actions.item(getString(R.string.strip_rename), R.drawable.ic_rename) { performRename(file) }
+                if (includeRename) {
+                    actions.item(getString(R.string.strip_rename), R.drawable.ic_rename) { performRename(file) }
+                }
                 if (includeDelete) {
                     actions.item(getString(R.string.strip_delete), R.drawable.ic_delete, DANGER) {
                         performDelete(listOf(file))
