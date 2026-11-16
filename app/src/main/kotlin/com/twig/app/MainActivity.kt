@@ -1289,9 +1289,6 @@ class MainActivity : TwigActivity(), PaneFragment.Host {
             }
             true
         }
-        R.id.action_root_items -> {
-            showRootItemsDialog(); true
-        }
         R.id.action_thumbs -> {
             Prefs.setThumbs(this, !item.isChecked)
             uiSig = Prefs.uiSignature(this)
@@ -1324,12 +1321,6 @@ class MainActivity : TwigActivity(), PaneFragment.Host {
             showThemeDialog(); true
         }
         else -> super.onOptionsItemSelected(item)
-    }
-
-    private fun showRootItemsDialog() {
-        com.twig.app.ui.RootItemsDialog.show(this) {
-            for (pane in 0..1) paneAt(pane)?.viewModel?.refreshRootItems()
-        }
     }
 
     private fun showSortDialog(selectedDirectory: Boolean = false) {

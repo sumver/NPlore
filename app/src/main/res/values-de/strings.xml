@@ -1135,6 +1135,7 @@
 
     <!-- Top-level tree visibility and app-private files. -->
     <string name="action_root_items">Einstellungen für Stammeinträge</string>
+    <string name="root_show">Anzeigen</string>
     <string name="private_space">Privater Bereich</string>
     <string name="private_space_create_failed">Privater Bereich konnte nicht erstellt werden</string>
 

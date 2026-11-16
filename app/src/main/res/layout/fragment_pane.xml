@@ -115,4 +115,34 @@
             android:visibility="gone" />
     </FrameLayout>
 
+    <!-- Which top-level roots this pane lists; per-pane, toggled by the popup. -->
+    <LinearLayout
+        android:id="@+id/root_show_bar"
+        android:layout_width="match_parent"
+        android:layout_height="36dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:background="?attr/selectableItemBackground"
+        android:clickable="true"
+        android:focusable="true">
+
+        <ImageView
+            android:id="@+id/root_show_icon"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:src="@drawable/ic_visibility"
+            android:importantForAccessibility="no" />
+
+        <TextView
+            android:id="@+id/root_show_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:text="@string/root_show"
+            android:textColor="@color/text_secondary"
+            android:textSize="13sp" />
+    </LinearLayout>
+
 </LinearLayout>

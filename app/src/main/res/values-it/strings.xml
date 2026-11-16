@@ -1135,6 +1135,7 @@
 
     <!-- Top-level tree visibility and app-private files. -->
     <string name="action_root_items">Impostazioni elementi radice</string>
+    <string name="root_show">Mostra</string>
     <string name="private_space">Spazio privato</string>
     <string name="private_space_create_failed">Impossibile creare lo spazio privato</string>
 

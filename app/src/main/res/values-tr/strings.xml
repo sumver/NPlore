@@ -1135,6 +1135,7 @@
 
     <!-- Top-level tree visibility and app-private files. -->
     <string name="action_root_items">Kök öğesi ayarları</string>
+    <string name="root_show">Göster</string>
     <string name="private_space">Özel alan</string>
     <string name="private_space_create_failed">Özel alan oluşturulamadı</string>
 

@@ -358,6 +358,15 @@ class PaneFragment : Fragment() {
         b.ivPathIcon.setOnClickListener { b.pathBar.performClick() }
         b.ivPathIcon.setOnLongClickListener { editCurrentPath() }
         b.pathBar.setOnLongClickListener { editCurrentPath() }
+        b.rootShowBar.setOnClickListener {
+            host?.onPaneTouched(this)
+            val activity = requireActivity() as? androidx.appcompat.app.AppCompatActivity
+                ?: return@setOnClickListener
+            RootItemsChecklist.show(activity, paneIndex) {
+                viewModel.refreshRootItems()
+                host?.siblingOf(this)?.viewModel?.refreshRootItems()
+            }
+        }
         var pathDoubleTap = false
         val pathGestures = GestureDetector(requireContext(), object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true

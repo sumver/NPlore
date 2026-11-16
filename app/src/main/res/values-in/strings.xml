@@ -1135,6 +1135,7 @@
 
     <!-- Top-level tree visibility and app-private files. -->
     <string name="action_root_items">Pengaturan item akar</string>
+    <string name="root_show">Tampilkan</string>
     <string name="private_space">Ruang pribadi</string>
     <string name="private_space_create_failed">Tidak dapat membuat ruang pribadi</string>
 

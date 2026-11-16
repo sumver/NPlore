@@ -1135,6 +1135,7 @@
 
     <!-- Top-level tree visibility and app-private files. -->
     <string name="action_root_items">루트 항목 설정</string>
+    <string name="root_show">표시</string>
     <string name="private_space">비공개 공간</string>
     <string name="private_space_create_failed">비공개 공간을 만들 수 없습니다</string>
 

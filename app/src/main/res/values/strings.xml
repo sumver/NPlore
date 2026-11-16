@@ -1207,6 +1207,7 @@
 
     <!-- Top-level tree visibility and app-private files. -->
     <string name="action_root_items">Root item settings</string>
+    <string name="root_show">Show</string>
     <string name="root_pane_left_symbol" translatable="false">←</string>
     <string name="root_pane_right_symbol" translatable="false">→</string>
     <string name="private_space">Private space</string>
