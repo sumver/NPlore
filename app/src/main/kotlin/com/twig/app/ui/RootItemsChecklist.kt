@@ -25,8 +25,13 @@ import com.twig.app.databinding.ItemRootCheckBinding
  * the built-in order and default visibility for this pane.
  */
 object RootItemsChecklist {
-    fun show(activity: AppCompatActivity, pane: Int, onSaved: () -> Unit) {
-        val items = Prefs.rootItemOrder(activity, pane).toMutableList()
+    /**
+     * @param includeShare the main screen offers the "Wi-Fi sharing" row; pickers hide it,
+     *   so their dialog must not list it either (enabling it there would do nothing).
+     */
+    fun show(activity: AppCompatActivity, pane: Int, includeShare: Boolean = true, onSaved: () -> Unit) {
+        val items = Prefs.rootItemOrder(activity, pane)
+            .filter { includeShare || it.id != "share" }.toMutableList()
         val checked = items.associate { it.id to Prefs.rootItemVisible(activity, pane, it.id) }.toMutableMap()
         // Inflate against a throwaway parent so the root keeps real LayoutParams
         // (inflating with a null root leaves them null and resizing the list crashes).
@@ -97,7 +102,7 @@ object RootItemsChecklist {
         // synchronous (an onShowListener would only run after the looper idles).
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
             items.clear()
-            items.addAll(RootItems.all)
+            items.addAll(RootItems.all.filter { includeShare || it.id != "share" })
             checked.clear()
             items.forEach { checked[it.id] = it.visibleByDefault }
             adapter.notifyDataSetChanged()

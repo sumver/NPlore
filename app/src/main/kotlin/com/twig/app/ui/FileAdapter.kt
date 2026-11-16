@@ -1356,8 +1356,15 @@ class FileAdapter(
                 // Labeled roots distinguish internal storage, / and removable media.
                 // A picker locked to a server still uses that server's source icon.
                 node.label != null -> b.icon.setImageResource(
-                    if (file.scheme == "file" && file.path == com.twig.app.PrivateSpace.directory(b.root.context).path)
-                        R.drawable.ic_private_space else FileIcons.storageRootIconRes(file),
+                    when {
+                        // Synthetic share root: the fan fills while the server is up.
+                        file.scheme == ShareDialogs.ROOT_SCHEME ->
+                            if (com.twig.app.share.WebShare.isRunning) R.drawable.ic_share_wifi_on
+                            else R.drawable.ic_share_wifi
+                        file.scheme == "file" && file.path == com.twig.app.PrivateSpace.directory(b.root.context).path ->
+                            R.drawable.ic_private_space
+                        else -> FileIcons.storageRootIconRes(file)
+                    },
                 )
                 file.scheme.startsWith("git") && file.path == "/" ->
                     b.icon.setImageResource(R.drawable.ic_git)

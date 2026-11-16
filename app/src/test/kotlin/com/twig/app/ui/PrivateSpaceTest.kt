@@ -98,7 +98,9 @@ class PrivateSpaceTest {
         assertEquals(com.twig.app.NfsSupport.enabled, RootItems.all.any { it.id == "nfs" })
         assertFalse(left.state.value.rows.any { it.key == "g:nfs" })
         assertEquals(com.twig.app.NfsSupport.enabled, right.state.value.rows.any { it.key == "g:nfs" })
-        assertTrue(RootItems.all.filter { it.id !in setOf("private", "lan", "nfs") }.all { Prefs.rootItemVisible(app, 0, it.id) })
+        // "share" is the one root that is hidden unless the user opts in (see RootItems).
+        assertTrue(RootItems.all.filter { it.id !in setOf("private", "lan", "nfs", "share") }
+            .all { Prefs.rootItemVisible(app, 0, it.id) })
     }
 
     @Test fun `navigation hints reach only this apps data and do not invent children inside it`() {

@@ -52,6 +52,8 @@ import kotlinx.coroutines.launch
  */
 class MainActivity : TwigActivity(), PaneFragment.Host {
 
+    override val showsShareRoot: Boolean get() = true
+
     private lateinit var b: ActivityMainBinding
     private var activeIndex = 0
     private var ignoringSourceTouch = false
@@ -282,7 +284,13 @@ class MainActivity : TwigActivity(), PaneFragment.Host {
         b.btnCopyDestinationConfirm.setOnClickListener { finishDestination(cancelled = false) }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                WebShare.running.collect { syncShareIcon() }
+                WebShare.running.collect {
+                    syncShareIcon()
+                    // The "Wi-Fi sharing" root row carries the address (or the Start hint)
+                    // and the fan state, so both panes follow the service, including a stop
+                    // from the notification.
+                    refreshShareRows()
+                }
             }
         }
         applyLayoutMode()
@@ -597,6 +605,19 @@ class MainActivity : TwigActivity(), PaneFragment.Host {
     private fun syncShareIcon() {
         val res = if (WebShare.isRunning) R.drawable.ic_share_wifi_on else R.drawable.ic_share_wifi
         for (s in listOf(b.browser.stripMid, b.browser.stripLeft, b.browser.stripRight)) s.asShareIcon.setImageResource(res)
+    }
+
+    /**
+     * Rebuild both trees' root rows when the share session starts or stops: the
+     * "Wi-Fi sharing" row's meta line is the address while it runs.
+     */
+    private fun refreshShareRows() {
+        for (i in 0..1) {
+            // Only a pane that has already bootstrapped: rebuilding an empty view model here
+            // would make onViewCreated think it is a recreate and skip bootstrap entirely.
+            val vm = paneAt(i)?.viewModel ?: continue
+            if (vm.state.value.rows.isNotEmpty()) vm.refreshRootItems()
+        }
     }
 
     private fun applyStripState(s: ActionStripBinding, hideTitleBar: Boolean) {

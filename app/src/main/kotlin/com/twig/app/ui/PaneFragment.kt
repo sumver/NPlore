@@ -86,6 +86,8 @@ class PaneFragment : Fragment() {
         fun onPaneSwipe(velocityX: Float)
         fun refreshTrees()
         fun isPaneActive(self: PaneFragment): Boolean
+        /** Offer the "Wi-Fi sharing" root row: the main screen does, the pickers don't (they hide the sharing strip action). */
+        val showsShareRoot: Boolean get() = false
         /** Main-screen copies can choose directly in the other resident pane. */
         fun chooseDestination(source: PaneFragment): Boolean = false
         fun isChoosingDestination(): Boolean = false
@@ -141,7 +143,9 @@ class PaneFragment : Fragment() {
                 host?.onPaneTouched(this@PaneFragment)
                 val activity = requireActivity() as? androidx.appcompat.app.AppCompatActivity
                     ?: return@setOnClickListener
-                RootItemsChecklist.show(activity, paneIndex) { viewModel.refreshRootItems() }
+                RootItemsChecklist.show(activity, paneIndex, viewModel.showShareRoot) {
+                    viewModel.refreshRootItems()
+                }
             }
             return object : RecyclerView.ViewHolder(v) {}
         }
@@ -257,6 +261,9 @@ class PaneFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         viewModel.paneIndex = paneIndex
+        // The share row is a main-screen entry: pickers hide the sharing strip action and the
+        // row must not contradict that (the value is read when the tree is built).
+        viewModel.showShareRoot = host?.showsShareRoot == true
         pendingDestinationSelection = destinationState.checkedSources
         com.twig.app.WebsiteStore.preferences(requireContext()).registerOnSharedPreferenceChangeListener(websiteListener)
         adapter = FileAdapter(
@@ -269,6 +276,15 @@ class PaneFragment : Fragment() {
             onClick = click@{ node ->
                 viewModel.pathBarExpanded = false
                 renderPathSegments()
+                // Synthetic "Wi-Fi sharing" root: the row itself is the one-tap switch, so it
+                // never becomes a copy destination and never goes through open().
+                if (node is PaneViewModel.FileNode && node.file.scheme == ShareDialogs.ROOT_SCHEME) {
+                    if (host?.isChoosingDestination() != true) {
+                        (requireActivity() as? androidx.appcompat.app.AppCompatActivity)
+                            ?.let { ShareDialogs.quickToggle(it) }
+                    }
+                    return@click
+                }
                 if (host?.onPickNode(node) == true) return@click
                 when (node) {
                     is PaneViewModel.FileNode ->
@@ -2429,6 +2445,12 @@ class PaneFragment : Fragment() {
     }
 
     private fun longClickFile(node: PaneViewModel.FileNode) {
+        if (node.file.scheme == ShareDialogs.ROOT_SCHEME) {
+            // Long press = the full dialog (scope / port / password), tapping = quick start.
+            (requireActivity() as? androidx.appcompat.app.AppCompatActivity)
+                ?.let { ShareDialogs.show(it, ShareDialogs.internalDir(requireContext())) }
+            return
+        }
         if (node.file.scheme == "trash") {
             val selected = adapter.selectedItems()
             if (adapter.isSelected(node) && selected.size > 1) { showBatchMenu(selected); return }

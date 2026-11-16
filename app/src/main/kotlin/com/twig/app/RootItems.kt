@@ -10,6 +10,9 @@ object RootItems {
         Item("root", R.string.group_root, R.drawable.ic_storage_root),
         Item("removable", R.string.group_removable_storage, R.drawable.ic_sd_card),
         Item("private", R.string.private_space, R.drawable.ic_private_space),
+        // Sits with the storage roots: one tap starts a LAN share of internal storage.
+        // Hidden by default — most devices never need a server running.
+        Item("share", R.string.share_title, R.drawable.ic_share_wifi, visibleByDefault = false),
         Item("lan", R.string.group_lan, R.drawable.ic_lan),
         Item("nfs", R.string.group_nfs, R.drawable.ic_nfs),
         Item("ftp", R.string.group_ftp, R.drawable.ic_ftp),

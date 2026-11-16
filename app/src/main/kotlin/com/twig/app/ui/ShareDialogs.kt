@@ -40,6 +40,39 @@ import kotlinx.coroutines.withContext
 object ShareDialogs {
 
     /**
+     * Scheme of the synthetic tree row ("Wi-Fi sharing") that the per-pane root list can show.
+     * It has no [com.twig.core.FileSystem] behind it — the row only starts/stops the server.
+     */
+    const val ROOT_SCHEME = "wifishare"
+
+    /**
+     * One tap on the "Wi-Fi sharing" root row: start with the saved port, credentials and
+     * read-only choice, or stop a running session.
+     *
+     * **No dialog on purpose** — this row exists for "hand me a URL now". The scope is always
+     * internal storage (that is what the row stands for), while [show] stays the way to share
+     * the highlighted directory, all sources, or to change any option.
+     */
+    fun quickToggle(act: AppCompatActivity) {
+        val ctx = act.applicationContext
+        if (WebShare.session != null) {
+            WebShare.stop(ctx)
+            Toast.makeText(act, R.string.share_stopped, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val scope = scopeOf(act, internalDir(act))
+        startShare(act, ShareStore.load(act).copy(scope = scope), null, background = true)
+    }
+
+    /** Primary internal storage volume — what the row shares and what its long-press dialog offers. */
+    fun internalDir(ctx: Context): XFile = XFile(
+        "file",
+        com.twig.app.StorageVolumes.internalRoots(ctx).firstOrNull()
+            ?: android.os.Environment.getExternalStorageDirectory().absolutePath,
+        isDir = true,
+    )
+
+    /**
      * Configuration / status dialog.
      *
      * @param dir the directory to share — what the caller passes is exactly the
@@ -180,7 +213,13 @@ object ShareDialogs {
     private fun scopeOf(ctx: Context, dir: XFile) = ShareScope.Dir(
         scheme = dir.scheme,
         path = dir.path,
-        label = dir.name.ifEmpty { dir.path },
+        // Sharing the internal-storage root would otherwise be labelled "0" (its directory
+        // name) in the status dialog and the notification.
+        label = if (dir.scheme == "file" && dir.path == internalDir(ctx).path) {
+            ctx.getString(R.string.group_internal_storage)
+        } else {
+            dir.name.ifEmpty { dir.path }
+        },
         connLabel = ShareStore.connLabelOf(ctx, dir.scheme),
     )
 

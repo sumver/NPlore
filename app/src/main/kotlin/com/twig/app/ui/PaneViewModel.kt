@@ -30,6 +30,7 @@ import com.twig.app.SafFileSystem
 import com.twig.app.SavedConnection
 import com.twig.app.SortSpec
 import com.twig.app.StorageVolumes
+import com.twig.app.share.WebShare
 import com.twig.core.FsException
 import com.twig.core.FsRegistry
 import com.twig.core.XFile
@@ -83,6 +84,9 @@ private class SearchState(
 class PaneViewModel(app: Application) : AndroidViewModel(app) {
 
     var paneIndex: Int = 0
+
+    /** Offer the synthetic "Wi-Fi sharing" root; the host decides (main screen only). */
+    var showShareRoot: Boolean = false
 
     private fun rootVisible(id: String) = Prefs.rootItemVisible(getApplication(), paneIndex, id)
 
@@ -3460,6 +3464,12 @@ class PaneViewModel(app: Application) : AndroidViewModel(app) {
                     "root" -> addFile(rows, XFile("file", "/", isDir = true), 0,
                         str(R.string.group_root), capacity("/"))
                     "private" -> addFile(rows, privateDir, 0, str(R.string.private_space))
+                    // Synthetic root: no filesystem behind it. Tapping starts/stops sharing
+                    // (see PaneFragment); the meta line carries the address while it runs.
+                    "share" -> if (showShareRoot) addFile(
+                        rows, XFile(ShareDialogs.ROOT_SCHEME, "/", isDir = false, canWrite = false),
+                        0, str(R.string.share_title),
+                        capacity = WebShare.session?.primaryUrl() ?: str(R.string.share_start))
                     "apps" -> addFile(rows, XFile(AppsFileSystem.SCHEME, "/", isDir = true, canWrite = false),
                         0, str(R.string.apps_root))
                     else -> addGroup(rows, item.id, str(item.label))
