@@ -42,7 +42,6 @@ internal class PickerBrowser(
             strip.asCompare.visibility = View.GONE
             strip.asMap.visibility = View.GONE
             strip.asInfo.setOnClickListener { pane?.actionInfo() }
-            strip.asInfo.setOnLongClickListener { pane?.actionInfo(secondTab = true); true }
             strip.asUp.setOnClickListener { pane?.actionUp() }
             strip.asRefresh.setOnClickListener { pane?.actionRefresh() }
             strip.asNewFolder.setOnClickListener { pane?.actionNewFolder() }
@@ -53,7 +52,6 @@ internal class PickerBrowser(
                 }
             }
             strip.asSearch.setOnClickListener { pane?.actionSearch() }
-            strip.asSearch.setOnLongClickListener { WebSearch.home(activity); true }
             strip.asHistory.setOnClickListener { pane?.actionHistory() }
         }
         PaneSwitch.add(toolbar.menu, toolbar, MENU_SWITCH, activeIndex,

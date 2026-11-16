@@ -52,4 +52,43 @@ class StorageJumpPathTest {
         // Not a child of /storage: the prefix must end at a slash.
         assertNull(storageJumpPath("/storagex/foo", internal))
     }
+
+    // ---- absolute paths outside the current root (see [outsideRootJumpPath]) ----
+
+    @Test
+    fun `app data typed while browsing internal storage is opened from its own root`() {
+        assertEquals(
+            "/data/user/0/com.tencent.tmgp.sgame/files",
+            outsideRootJumpPath("/data/user/0/com.tencent.tmgp.sgame/files", internal),
+        )
+        assertEquals("/data/user/0/com.twig.app", outsideRootJumpPath("/data/user/0/com.twig.app/", internal))
+        assertEquals("/system/bin", outsideRootJumpPath("/system/bin", internal))
+    }
+
+    @Test
+    fun `paths under the current root keep the classic descent`() {
+        assertNull(outsideRootJumpPath("$internal/Download", internal))
+        assertNull(outsideRootJumpPath(internal, internal))
+        assertNull(outsideRootJumpPath("$internal/Download/", internal))
+    }
+
+    @Test
+    fun `the root filesystem can descend to any absolute path`() {
+        assertNull(outsideRootJumpPath("/data/user/0/com.tencent.tmgp.sgame/files", "/"))
+        assertNull(outsideRootJumpPath("/system/bin", ""))
+    }
+
+    @Test
+    fun `private space still redirects paths outside it`() {
+        val privateSpace = "/data/user/0/com.twig.app/private_space"
+        assertNull(outsideRootJumpPath("$privateSpace/notes", privateSpace))
+        assertEquals("/data/user/0/com.tencent.tmgp.sgame/files",
+            outsideRootJumpPath("/data/user/0/com.tencent.tmgp.sgame/files", privateSpace))
+    }
+
+    @Test
+    fun `relative and unknown paths are left to the under-root jump`() {
+        assertNull(outsideRootJumpPath("Download/notes.txt", internal))
+        assertNull(outsideRootJumpPath("/data/user/0/x", null))
+    }
 }

@@ -29,3 +29,25 @@ internal fun storageJumpPath(path: String, internalRoot: String?): String? {
     if (!p.startsWith("/storage/")) return null
     return p
 }
+
+/**
+ * An absolute local path that lives **outside** the current root, or null when the classic
+ * under-root descent applies.
+ *
+ * The path box is routinely used to paste a path from somewhere else — app data such as
+ * `/data/user/0/<pkg>/files` while the pane sits on internal storage. A descent under that
+ * root then reports the first missing segment (`data`), which reads as "the folder does not
+ * exist". Such a path goes through [PaneViewModel.revealPath] instead: it selects the
+ * matching root row (the root filesystem here), expands level by level, or pins a
+ * temporary node when that row is hidden. The root row itself (`/`) can reach every
+ * absolute local path, so it keeps the classic descent.
+ */
+internal fun outsideRootJumpPath(path: String, rootPath: String?): String? {
+    if (rootPath == null) return null
+    val p = path.trim().trimEnd('/')
+    if (!p.startsWith("/")) return null
+    val base = rootPath.trimEnd('/')
+    if (base.isEmpty() || base == "/") return null
+    if (p == base || p.startsWith("$base/")) return null
+    return p
+}

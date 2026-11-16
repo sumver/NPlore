@@ -528,37 +528,8 @@ class MainActivity : TwigActivity(), PaneFragment.Host {
         // The strip is part of the pane-switch gesture area: it sits between the two panes.
         s.root.onHorizontalSwipe = { dx -> onStripSwipe(dx) }
         s.asExit.setOnClickListener { confirmExit() }
-        s.asExit.setOnLongClickListener { com.twig.app.ui.AppExit.quit(this); true }
         s.asInfo.setOnClickListener { activePane()?.actionInfo() }
-        s.asInfo.setOnLongClickListener { activePane()?.actionInfo(secondTab = true); true }
         s.asUp.setOnClickListener { activePane()?.actionUp() }
-        s.asUp.setOnLongClickListener { activePane()?.actionScrollToTop(); true }
-        s.asSort.setOnLongClickListener { showSortDialog(selectedDirectory = true); true }
-        s.asRefresh.setOnLongClickListener { activePane()?.actionRefreshThumbnails(); true }
-        s.asNewFolder.setOnLongClickListener { activePane()?.actionNewTextFile(); true }
-        s.asCopy.setOnLongClickListener { activePane()?.actionCopy(move = false, immediate = true); true }
-        s.asDuplicate.setOnLongClickListener { activePane()?.actionDuplicate(immediate = true); true }
-        s.asMove.setOnLongClickListener { activePane()?.actionCopy(move = true, immediate = true); true }
-        s.asCompress.setOnLongClickListener { activePane()?.actionCompress(immediate = true); true }
-        s.asRename.setOnLongClickListener { activePane()?.actionNumberedRename(); true }
-        s.asDelete.setOnLongClickListener { activePane()?.actionDelete(skipTrashConfirmation = true); true }
-        s.asCompare.setOnLongClickListener { startCompare(reversed = true); true }
-        s.asMap.setOnLongClickListener {
-            runCatching { startActivity(Intent(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS)) }
-                .recoverCatching { startActivity(Intent(android.provider.Settings.ACTION_MEMORY_CARD_SETTINGS)) }
-                .onFailure { Toast.makeText(this, R.string.err_failed, Toast.LENGTH_SHORT).show() }
-            true
-        }
-        s.asSearch.setOnLongClickListener {
-            com.twig.app.ui.WebSearch.home(this); true
-        }
-        s.asHistory.setOnLongClickListener { activePane()?.actionHistory(continueWatching = true); true }
-        s.asShare.setOnLongClickListener {
-            ShareDialogs.toggleBackground(this, activePane()?.viewModel?.currentDir); true
-        }
-        s.asTerm.setOnLongClickListener { activePane()?.actionTerminal(); true }
-        s.asMusic.setOnLongClickListener { openMusicPlaying(); true }
-        s.asMenu.setOnLongClickListener { confirmExit(); true }
         s.asSort.setOnClickListener { showSortDialog() }
         s.asRefresh.setOnClickListener { activePane()?.actionRefresh() }
         s.asNewFolder.setOnClickListener { activePane()?.actionNewFolder() }
@@ -586,7 +557,6 @@ class MainActivity : TwigActivity(), PaneFragment.Host {
             startActivity(Intent(this, com.twig.app.ui.MusicPlayerActivity::class.java))
         }
         s.asSwap.setOnClickListener { setActiveIndex(1 - activeIndex, animateSwitch = true) }
-        s.asSwap.setOnLongClickListener { showCurrentDirInOtherPane(); true }
         s.asMenu.setOnClickListener { showStripOverflow(it) }
     }
 

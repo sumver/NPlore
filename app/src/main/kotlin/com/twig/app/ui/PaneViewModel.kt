@@ -1573,14 +1573,20 @@ class PaneViewModel(app: Application) : AndroidViewModel(app) {
      *
      * `/storage/...` goes through [revealPath] so it lands under the volume's own root
      * row — the mount point above the folders cannot be listed at all, see
-     * [storageJumpPath]. Only a local pane qualifies: on a server the same path is a real
-     * directory of that server. Everything else keeps the classic descent under [rootKey].
+     * [storageJumpPath]. On a local pane, an absolute path outside the current root (app
+     * data such as `/data/user/0/<pkg>` while browsing internal storage) also goes through
+     * [revealPath] instead of failing at its first segment. Only a local pane qualifies:
+     * on a server those paths are real directories of that server. Everything else keeps
+     * the classic descent under [rootKey].
      */
     fun jumpToPath(path: String, rootKey: String, root: XFile?) {
         // On a server `/storage/...` is a real directory of that server: only a local pane
-        // gets the mount-point redirect.
+        // gets the mount-point redirect. On a local pane, an absolute path outside the
+        // current root (app data while browsing internal storage) also goes through
+        // revealPath instead of failing at its first segment.
         val target = if (root?.scheme != "file") null
             else storageJumpPath(path, StorageVolumes.internalRoots(getApplication()).firstOrNull())
+                ?: outsideRootJumpPath(path, root.path)
         if (target == null) {
             revealUnder(rootKey, root, path.trim())
             return
