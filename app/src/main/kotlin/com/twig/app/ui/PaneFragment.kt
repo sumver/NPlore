@@ -2575,21 +2575,38 @@ class PaneFragment : Fragment() {
      * The title uses the check count instead of a file name.
      */
     private fun showBatchMenu(targets: List<XFile>) {
+        val trash = targets.all { it.scheme == "trash" && it.path != "/" }
+        val mutable = targets.all { it.isMutable() }
+
+        // Same shortcut row as a single row: copy / rename / delete / properties. A trash
+        // selection deletes permanently instead, and never offers copy or rename.
+        val quick = ArrayList<MenuAct>()
+        if (!trash && targets.all { it.canRead }) {
+            quick.item(getString(R.string.strip_copy), R.drawable.ic_copy) { performCopy(targets, move = false) }
+        }
+        if (!trash && mutable) {
+            quick.item(getString(R.string.action_rename), R.drawable.ic_rename) { performBatchRename(targets) }
+        }
+        if (trash) {
+            quick.item(getString(R.string.trash_delete_permanently), R.drawable.ic_delete, DANGER) {
+                TrashDialogs(requireContext(), viewLifecycleOwner) { adapter.clearSelection(); refreshTrashPanes() }
+                    .purgeSelected(targets)
+            }
+        } else if (mutable) {
+            quick.item(getString(R.string.strip_delete), R.drawable.ic_delete, DANGER) { performDelete(targets) }
+        }
+        quick.item(getString(R.string.file_info), R.drawable.ic_info) {
+            val anchor = adapter.currentList.filterIsInstance<PaneViewModel.FileNode>().firstOrNull { adapter.isSelected(it) }
+            pendingSelectionInfoScroll = true
+            viewModel.toggleSelectionInfo(targets, anchor?.key)
+        }
+
         val actions = ArrayList<MenuAct>()
-        if (targets.all { it.scheme == "trash" && it.path != "/" }) {
+        if (trash) {
             actions.item(getString(R.string.trash_restore), R.drawable.ic_up) {
                 TrashDialogs(requireContext(), viewLifecycleOwner) { adapter.clearSelection(); refreshTrashPanes() }
                     .restoreSelected(targets)
             }
-            actions.item(getString(R.string.trash_delete_permanently), R.drawable.ic_delete, DANGER) {
-                TrashDialogs(requireContext(), viewLifecycleOwner) { adapter.clearSelection(); refreshTrashPanes() }
-                    .purgeSelected(targets)
-            }
-        }
-        actions.item(getString(R.string.file_info), R.drawable.ic_info) {
-            val anchor = adapter.currentList.filterIsInstance<PaneViewModel.FileNode>().firstOrNull { adapter.isSelected(it) }
-            pendingSelectionInfoScroll = true
-            viewModel.toggleSelectionInfo(targets, anchor?.key)
         }
         if (targets.all { it.canRead } && targets.none { it.isDir }) {
             actions.item(getString(R.string.action_share), R.drawable.ic_share) { shareFiles(targets) }
@@ -2601,17 +2618,13 @@ class PaneFragment : Fragment() {
         }
         if (targets.all { it.canRead }) actions.item(getString(R.string.action_clip_add), R.drawable.ic_clipboard) { addToClipboard(targets) }
         // Same as commonFileActions: copy / compress are pure read-source and always allowed; move / delete require *every* source to be mutable.
-        val mutable = targets.all { it.isMutable() }
-        if (targets.all { it.canRead }) actions.item(getString(R.string.strip_copy), R.drawable.ic_copy) { performCopy(targets, move = false) }
         if (targets.all { it.isMovableSource() }) {
             actions.item(getString(R.string.strip_move), R.drawable.ic_move) { performCopy(targets, move = true) }
         }
-        if (targets.all { it.canRead }) actions.item(getString(R.string.strip_compress), R.drawable.ic_compress) { performCompress(targets) }
-        if (mutable) {
-            actions.item(getString(R.string.batch_rename), R.drawable.ic_rename) { performBatchRename(targets) }
-            actions.item(getString(R.string.strip_delete), R.drawable.ic_delete, DANGER) { performDelete(targets) }
+        if (!trash && targets.all { it.canRead }) {
+            actions.item(getString(R.string.strip_compress), R.drawable.ic_compress) { performCompress(targets) }
         }
-        showActionMenu(requireContext(), getString(R.string.title_selected_count, targets.size), actions) {
+        showActionMenu(requireContext(), getString(R.string.title_selected_count, targets.size), actions, quick = quick) {
             noteSourceDirs(targets)
         }
     }
