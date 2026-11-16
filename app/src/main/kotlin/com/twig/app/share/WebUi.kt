@@ -182,6 +182,7 @@ class WebUi(
         put("readErr", str(R.string.share_web_read_error))
         put("download", str(R.string.share_web_download))
         put("zip", str(R.string.share_web_zip))
+        put("dropHint", str(R.string.share_web_drop_hint))
         put("loading", str(R.string.share_web_loading))
         put("selectHint", str(R.string.share_web_select_hint))
         put("empty", str(R.string.share_web_empty))

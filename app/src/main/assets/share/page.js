@@ -32,6 +32,9 @@
     slideTimer: null
   };
 
+  /** Nesting depth of dragenter/dragleave so the drop overlay does not flicker. */
+  var dragDepth = 0;
+
   // ---------- paths ----------
 
   function norm(p) {
@@ -496,22 +499,7 @@
       ev.stopPropagation();
     }, true);
     document.addEventListener('scroll', closeContextMenu, true);
-    // drop files from the OS anywhere on the grid
-    var grid = $('gridScroll');
-    grid.addEventListener('dragover', function (ev) {
-      if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length) {
-        ev.preventDefault();
-        grid.className = 'over';
-      }
-    });
-    grid.addEventListener('dragleave', function () { grid.className = ''; });
-    grid.addEventListener('drop', function (ev) {
-      grid.className = '';
-      if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length) {
-        ev.preventDefault();
-        enqueue(ev.dataTransfer.files);
-      }
-    });
+    bindFileDrop();
 
     bindDrag();
     bindViewer();
@@ -785,14 +773,106 @@
     document.body.removeChild(a);
   }
 
+  // ---------- drop files from the OS ----------
+
+  function hasFiles(dt) {
+    if (!dt || !dt.types) return false;
+    for (var i = 0; i < dt.types.length; i++) if (dt.types[i] === 'Files') return true;
+    return false;
+  }
+
+  /** Files dropped onto a folder cell (or a tree row) upload into that folder. */
+  function dropTargetOf(el) {
+    while (el && el !== document.body) {
+      var cls = el.getAttribute ? (el.getAttribute('class') || '') : '';
+      if (cls.indexOf('cell') >= 0 && el.getAttribute('data-dir') === '1') {
+        return { path: joinPath(S.path, el.getAttribute('data-name')), el: el };
+      }
+      if (cls.indexOf('trow') >= 0 && el.getAttribute('data-path')) {
+        return { path: el.getAttribute('data-path'), el: el };
+      }
+      el = el.parentNode;
+    }
+    return { path: S.path, el: null };
+  }
+
+  function dropOverlay() {
+    var d = document.getElementById('dropzone');
+    if (d) return d;
+    d = document.createElement('div');
+    d.id = 'dropzone';
+    d.innerHTML = '<b></b><small></small>';
+    document.body.appendChild(d);
+    return d;
+  }
+
+  function clearDropMarks() {
+    var marked = document.querySelectorAll('.cell.drop, .trow.drop');
+    for (var i = 0; i < marked.length; i++) marked[i].className = marked[i].className.replace(' drop', '');
+  }
+
+  function showDrop(target) {
+    var d = dropOverlay();
+    d.className = 'on';
+    d.getElementsByTagName('b')[0].textContent = L.dropHint || 'Drop files to upload';
+    d.getElementsByTagName('small')[0].textContent = target;
+    clearDropMarks();
+  }
+
+  function hideDrop() {
+    var d = document.getElementById('dropzone');
+    if (d) d.className = '';
+    clearDropMarks();
+    dragDepth = 0;
+  }
+
+  /** Overlays that cover the page (viewers) do not accept uploads. */
+  function viewerCovering() {
+    return !!S.viewer || $('textv').className !== 'hidden';
+  }
+
+  function bindFileDrop() {
+    window.addEventListener('dragenter', function (ev) {
+      if (!hasFiles(ev.dataTransfer) || S.drag || viewerCovering()) return;
+      dragDepth++;
+      var t = dropTargetOf(ev.target);
+      showDrop(t.path);
+      if (t.el) t.el.className += ' drop';
+    });
+    window.addEventListener('dragover', function (ev) {
+      if (!hasFiles(ev.dataTransfer) || S.drag || viewerCovering()) return;
+      ev.preventDefault();
+      ev.dataTransfer.dropEffect = 'copy';
+      var t = dropTargetOf(ev.target);
+      showDrop(t.path);
+      if (t.el) t.el.className += ' drop';
+    });
+    window.addEventListener('dragleave', function (ev) {
+      if (!hasFiles(ev.dataTransfer) || S.drag) return;
+      if (!ev.relatedTarget) { hideDrop(); return; } // left the window (or the drag was cancelled)
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) hideDrop();
+    });
+    window.addEventListener('dragend', function () { hideDrop(); });
+    window.addEventListener('drop', function (ev) {
+      if (!hasFiles(ev.dataTransfer) || S.drag || viewerCovering()) return;
+      ev.preventDefault();
+      var t = dropTargetOf(ev.target);
+      var files = ev.dataTransfer.files;
+      hideDrop();
+      enqueue(files, t.path);
+    });
+  }
+
   // ---------- uploads ----------
 
-  function enqueue(files) {
+  function enqueue(files, target) {
     if (READ_ONLY || !S.writable) { toast(L.readonly || 'Read-only', true); return; }
     if (!files || !files.length) return;
+    var dir = norm(target || S.path);
     for (var i = 0; i < files.length; i++) {
       S.uploads.push({
-        file: files[i], name: files[i].name, state: 'wait',
+        file: files[i], name: files[i].name, state: 'wait', dir: dir,
         loaded: 0, total: files[i].size || 0, speed: 0, last: 0, t0: 0
       });
     }
@@ -862,7 +942,7 @@
       renderUploads();
       pump();
     };
-    x.open('POST', dirUrl(S.path) + '?op=upload', true);
+    x.open('POST', dirUrl(u.dir || S.path) + '?op=upload', true);
     x.setRequestHeader(CSRF, '1');
     x.send(fd);
   }
