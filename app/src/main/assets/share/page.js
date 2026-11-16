@@ -17,6 +17,7 @@
     parent: null,
     entries: [],
     rootLabel: CFG.label || '/',
+    writable: true,
     focus: null,
     marked: {},
     marker: false,
@@ -213,6 +214,7 @@
       }
       S.entries = data.entries || [];
       S.parent = data.parent === undefined ? parentOf(p) : data.parent;
+      S.writable = data.writable !== false;
       if (data.root) S.rootLabel = data.root;
       pruneMarks();
       S.focus = null;
@@ -291,10 +293,11 @@
     $('markedBox').className = markedNames().length ? '' : 'hidden';
 
     $('bUp').disabled = S.parent == null;
-    $('bDel').disabled = READ_ONLY || (!markedNames().length && !S.focus);
-    $('bNew').disabled = READ_ONLY;
-    $('bRen').disabled = READ_ONLY || !renameTarget();
-    $('bUpload').className = 'tb' + (READ_ONLY ? ' hidden' : '');
+    var canWrite = !READ_ONLY && S.writable;
+    $('bDel').disabled = !canWrite || (!markedNames().length && !S.focus);
+    $('bNew').disabled = !canWrite;
+    $('bRen').disabled = !canWrite || !renameTarget();
+    $('bUpload').className = 'tb' + (canWrite ? '' : ' hidden');
     $('bZip').disabled = !S.entries.length;
     $('bHidden').className = 'tb' + (S.hidden ? ' on' : '');
     $('bMark').className = 'tb' + (S.marker ? ' on' : '');
@@ -457,6 +460,17 @@
       enqueue(this.files);
       this.value = '';
     };
+    // right-click: download / delete for the entry under the pointer
+    $('grid').addEventListener('contextmenu', function (ev) {
+      var cell = ev.target;
+      while (cell && cell !== this && !cell.getAttribute('data-name')) cell = cell.parentNode;
+      if (!cell || cell === this) return;
+      showContextMenu(ev, cell);
+    });
+    document.addEventListener('click', function (ev) {
+      if (!ev.target.closest || !ev.target.closest('.ctxmenu')) closeContextMenu();
+    });
+    document.addEventListener('scroll', closeContextMenu, true);
     // drop files from the OS anywhere on the grid
     var grid = $('gridScroll');
     grid.addEventListener('dragover', function (ev) {
@@ -516,6 +530,7 @@
   // ---------- write operations ----------
 
   function askNewFolder() {
+    if (READ_ONLY || !S.writable) return;
     promptName(L.newFolder || 'New folder', '', function (name) {
       if (!name) return;
       post('mkdir', { name: name }, function (err) {
@@ -526,6 +541,7 @@
   }
 
   function askRename() {
+    if (READ_ONLY || !S.writable) return;
     var name = renameTarget();
     if (!name) return;
     promptName(L.rename || 'Rename', name, function (to) {
@@ -540,7 +556,12 @@
   function askDelete() {
     var names = markedNames();
     if (!names.length && S.focus) names = [S.focus];
-    if (!names.length) return;
+    askDeleteNames(names);
+  }
+
+  /** Confirm and delete exactly these entries (toolbar, keyboard and the context menu all end here). */
+  function askDeleteNames(names) {
+    if (READ_ONLY || !S.writable || !names.length) return;
     confirmBox(L.del || 'Delete',
       (L.delConfirm || 'Delete?') + '\n' + names.join('\n'),
       function () {
@@ -550,6 +571,53 @@
           refreshSoon();
         });
       }, true);
+  }
+
+  // ---------- context menu ----------
+
+  function closeContextMenu() {
+    var m = document.getElementById('ctxmenu');
+    if (m && m.parentNode) m.parentNode.removeChild(m);
+  }
+
+  function showContextMenu(ev, cell) {
+    ev.preventDefault();
+    closeContextMenu();
+    var name = cell.getAttribute('data-name');
+    var entry = findEntry(name);
+    if (!entry) return;
+    var marked = markedNames();
+    var names = (S.marked[name] && marked.length) ? marked : [name];
+    var items = [];
+    if (!entry.dir) {
+      items.push({ text: L.download || 'Download', run: function () {
+        for (var i = 0; i < names.length; i++) download(names[i]);
+      } });
+    }
+    if (entry.dir || names.length > 1) {
+      items.push({ text: L.zip || 'ZIP', run: function () { downloadZipNames(names); } });
+    }
+    if (!READ_ONLY && S.writable) {
+      items.push({ text: L.del || 'Delete', run: function () { askDeleteNames(names); } });
+    }
+    if (!items.length) return;
+    var m = document.createElement('div');
+    m.id = 'ctxmenu';
+    m.className = 'ctxmenu';
+    for (var i = 0; i < items.length; i++) {
+      (function (it) {
+        var d = document.createElement('div');
+        d.className = 'ctxitem';
+        d.textContent = it.text;
+        d.onclick = function () { closeContextMenu(); it.run(); };
+        m.appendChild(d);
+      })(items[i]);
+    }
+    document.body.appendChild(m);
+    var x = Math.min(ev.clientX, window.innerWidth - m.offsetWidth - 6);
+    var y = Math.min(ev.clientY, window.innerHeight - m.offsetHeight - 6);
+    m.style.left = Math.max(4, x) + 'px';
+    m.style.top = Math.max(4, y) + 'px';
   }
 
   function refreshSoon() {
@@ -633,6 +701,10 @@
       var list = visibleEntries(), i;
       for (i = 0; i < list.length; i++) names.push(list[i].name);
     }
+    downloadZipNames(names);
+  }
+
+  function downloadZipNames(names) {
     if (!names.length) return;
     var b64 = '';
     try {
@@ -649,7 +721,7 @@
   // ---------- uploads ----------
 
   function enqueue(files) {
-    if (READ_ONLY) { toast(L.readonly || 'Read-only', true); return; }
+    if (READ_ONLY || !S.writable) { toast(L.readonly || 'Read-only', true); return; }
     if (!files || !files.length) return;
     for (var i = 0; i < files.length; i++) {
       S.uploads.push({
@@ -885,6 +957,9 @@
     $('vPrev').disabled = v.list.length < 2;
     $('vNext').disabled = v.list.length < 2;
     $('vSlide').className = 'tb' + (v.kind !== 'image' ? ' hidden' : S.slideTimer ? ' on' : '');
+    var vWrite = !READ_ONLY && S.writable;
+    $('vDel').className = 'tb' + (vWrite ? '' : ' hidden');
+    $('vRen').className = 'tb' + (vWrite ? '' : ' hidden');
     var body = $('vBody');
     body.innerHTML = '';
     var el;
@@ -929,6 +1004,7 @@
   }
 
   function viewerDelete() {
+    if (READ_ONLY || !S.writable) return;
     var v = S.viewer;
     if (!v) return;
     var e = v.list[v.index];
@@ -946,6 +1022,7 @@
   }
 
   function viewerRename() {
+    if (READ_ONLY || !S.writable) return;
     var v = S.viewer;
     if (!v) return;
     var e = v.list[v.index];
@@ -981,8 +1058,6 @@
       var v = S.viewer;
       if (v && v.list[v.index]) download(v.list[v.index].name);
     };
-    $('vDel').className = READ_ONLY ? 'tb hidden' : 'tb';
-    $('vRen').className = READ_ONLY ? 'tb hidden' : 'tb';
     $('viewer').addEventListener('click', function (ev) {
       if (ev.target === $('vBody')) closeViewer();
     });
@@ -1001,7 +1076,7 @@
       area.readOnly = true;
       area.className = 'wrap';
       $('tWrap').className = 'tb on';
-      $('tEdit').className = 'tb';
+      $('tEdit').className = 'tb' + (READ_ONLY || !S.writable ? ' hidden' : '');
       $('tSave').className = 'tb hidden';
       $('textv').className = '';
       area.scrollTop = 0;
@@ -1026,7 +1101,7 @@
     };
     $('tSave').onclick = function () {
       var t = S.text;
-      if (!t) return;
+      if (!t || READ_ONLY || !S.writable) return;
       post('write', { name: t.name, text: $('tArea').value, charset: t.charset }, function (err) {
         if (err) { toast((L.saveFailed || 'Save failed') + ': ' + err, true); return; }
         toast(L.saved || 'Saved');
@@ -1046,6 +1121,7 @@
       var tag = (ev.target && ev.target.tagName) || '';
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (ev.keyCode === 27) {
+        if (document.getElementById('ctxmenu')) { closeContextMenu(); return; }
         if (S.viewer) { closeViewer(); return; }
         if ($('textv').className !== 'hidden') { $('textv').className = 'hidden'; S.text = null; return; }
         if ($('dlg').className !== 'dlg hidden') { closeDlg(); return; }
@@ -1058,8 +1134,8 @@
       if ($('textv').className !== 'hidden' || $('dlg').className !== 'dlg hidden') return;
       if (ev.keyCode === 8) { if (S.parent != null) { go(S.parent); ev.preventDefault(); } }
       if (ev.keyCode === 116) { refreshSoon(); ev.preventDefault(); }
-      if (ev.keyCode === 46 && !READ_ONLY) { askDelete(); ev.preventDefault(); }
-      if (ev.keyCode === 113 && !READ_ONLY) { askRename(); ev.preventDefault(); }
+      if (ev.keyCode === 46 && !READ_ONLY && S.writable) { askDelete(); ev.preventDefault(); }
+      if (ev.keyCode === 113 && !READ_ONLY && S.writable) { askRename(); ev.preventDefault(); }
     });
   }
 

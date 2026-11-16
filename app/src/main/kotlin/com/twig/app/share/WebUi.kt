@@ -163,6 +163,8 @@ class WebUi(
         }
         put("net", str(R.string.share_web_net_error))
         put("readErr", str(R.string.share_web_read_error))
+        put("download", str(R.string.share_web_download))
+        put("zip", str(R.string.share_web_zip))
         put("loading", str(R.string.share_web_loading))
         put("selectHint", str(R.string.share_web_select_hint))
         put("empty", str(R.string.share_web_empty))
@@ -205,8 +207,8 @@ class WebUi(
             }
             res.send(
                 200, JSON,
-                "{\"path\":\"/\",\"parent\":null,\"root\":${jsonStr(scopeLabel())},\"entries\":[$entries]}"
-                    .toByteArray(Charsets.UTF_8),
+                ("{\"path\":\"/\",\"parent\":null,\"root\":${jsonStr(scopeLabel())}," +
+                    "\"writable\":${!cfg.readOnly},\"entries\":[$entries]}").toByteArray(Charsets.UTF_8),
             )
             return
         }
@@ -221,9 +223,21 @@ class WebUi(
         val parent = parentOf(req.path)
         sb.append(",\"parent\":").append(if (parent == null) "null" else jsonStr(parent))
         sb.append(",\"root\":").append(jsonStr(scopeLabel()))
+        sb.append(",\"writable\":").append(!cfg.readOnly && root.writable(dir) && dir.canWrite)
         sb.append(",\"entries\":[")
-        children.forEachIndexed { i, f ->
-            if (i > 0) sb.append(',')
+        var first = true
+        // A directory-scoped share gets one extra root of its own: installed apps. It is
+        // read-only, resolved by ShareRoot like any other path, and never part of the
+        // WebDAV tree (only this page links it).
+        if (cfg.scope is ShareScope.Dir && req.path.trim('/').isEmpty()) {
+            sb.append("{\"name\":").append(jsonStr(ShareRoot.APPS_SEGMENT))
+            sb.append(",\"label\":").append(jsonStr(str(R.string.apps_root)))
+            sb.append(",\"dir\":true,\"size\":-1,\"mtime\":0}")
+            first = false
+        }
+        children.forEach { f ->
+            if (!first) sb.append(',')
+            first = false
             sb.append("{\"name\":").append(jsonStr(f.name))
             sb.append(",\"dir\":").append(f.isDir)
             sb.append(",\"size\":").append(if (f.isDir) -1L else maxOf(0L, f.size))

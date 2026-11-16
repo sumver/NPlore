@@ -333,6 +333,11 @@ class ShareRoot(
                 return Triple(fs, src.basePath, segs.drop(1))
             }
             is ShareScope.Dir -> {
+                if (segs.firstOrNull() == APPS_SEGMENT) {
+                    val apps = runCatching { FsRegistry.of(com.twig.app.AppsFileSystem.SCHEME) }.getOrNull()
+                        ?: return null
+                    return Triple(apps, "/", segs.drop(1))
+                }
                 val fs = runCatching { FsRegistry.of(sc.scheme) }.getOrNull() ?: return null
                 return Triple(fs, sc.path, segs)
             }
@@ -394,6 +399,16 @@ class ShareRoot(
 
     companion object {
         private const val LOCAL = "file"
+
+        /**
+         * The browser page's extra read-only root: installed apps.
+         *
+         * It never touches the shared directory's own children — `@` cannot start a
+         * package name and only the page links it — but it is resolved by [entry] like
+         * any other path, so listing, previews and downloads work without a second API.
+         * WebDAV clients see only the real share.
+         */
+        const val APPS_SEGMENT = "@apps"
 
         /** The prefix of a removable volume's segment (`external-SDCARD`). */
         private const val EXTERNAL_PREFIX = "external-"
