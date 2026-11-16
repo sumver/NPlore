@@ -113,11 +113,16 @@ object Prefs {
         sp(ctx).edit().putBoolean("root_item_${pane}_$id", visible).apply()
     }
 
-    fun rootItemOrder(ctx: Context): List<RootItems.Item> =
-        RootItems.ordered(sp(ctx).getString("root_item_order", null)?.split(',').orEmpty())
+    /** Root order is per pane; the old shared key seeds both panes until each one saves its own. */
+    fun rootItemOrder(ctx: Context, pane: Int): List<RootItems.Item> {
+        val s = sp(ctx)
+        val perPane = s.getString("root_item_order_$pane", null)
+        val legacy = s.getString("root_item_order", null)
+        return RootItems.ordered((perPane ?: legacy)?.split(',').orEmpty())
+    }
 
-    fun setRootItemOrder(ctx: Context, ids: List<String>) {
-        sp(ctx).edit().putString("root_item_order", RootItems.ordered(ids).joinToString(",") { it.id }).apply()
+    fun setRootItemOrder(ctx: Context, pane: Int, ids: List<String>) {
+        sp(ctx).edit().putString("root_item_order_$pane", RootItems.ordered(ids).joinToString(",") { it.id }).apply()
     }
 
     fun stripItemOrder(ctx: Context): List<StripItems.Item> =

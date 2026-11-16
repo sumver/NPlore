@@ -3443,7 +3443,7 @@ class PaneViewModel(app: Application) : AndroidViewModel(app) {
             if (rootVisible("private")) storageShortcutKeys.add(fileKey(privateDir))
             // Externally opened archives go at the top — they don't belong to any storage tree, so wedged in the middle they'd be hard to find.
             externalMount?.let { addFile(rows, it, 0, externalLabel, keyPrefix = EXTERNAL_KEY_PREFIX) }
-            val orderedRoots = Prefs.rootItemOrder(getApplication()).iterator()
+            val orderedRoots = Prefs.rootItemOrder(getApplication(), paneIndex).iterator()
             // Only configurable roots trade places. Fixed entries retain their slots,
             // and each moved root is rendered together with its expanded subtree.
             fun addNextRoot() {

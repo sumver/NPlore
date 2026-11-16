@@ -119,7 +119,7 @@ class StorageVolumesTest {
         val extra = withExtraStorage()
         val primary = Environment.getExternalStorageDirectory().absolutePath
         val vm = PaneViewModel(app).apply { io = dispatcher }
-        Prefs.setRootItemOrder(app, RootItems.all.map { it.id }.filter { it != "internal" } + "internal")
+        Prefs.setRootItemOrder(app, 0, RootItems.all.map { it.id }.filter { it != "internal" } + "internal")
         vm.refreshTree()
         val roots = vm.state.value.rows.takeLast(2).map { it as PaneViewModel.FileNode }
         assertEquals(listOf(primary, extra), roots.map { it.file.path })
@@ -343,7 +343,10 @@ class StorageVolumesTest {
         val left = PaneViewModel(app).apply { io = dispatcher; paneIndex = 0 }
         val right = PaneViewModel(app).apply { io = dispatcher; paneIndex = 1 }
         val others = RootItems.all.map { it.id }.filter { it !in setOf("internal", "removable") }
-        Prefs.setRootItemOrder(app, others + listOf("removable", "internal"))
+        Prefs.setRootItemOrder(app, 0, others + listOf("removable", "internal"))
+        // Order is per pane now; give the right pane the same order so this test stays
+        // about visibility being scoped per pane.
+        Prefs.setRootItemOrder(app, 1, others + listOf("removable", "internal"))
         left.refreshTree()
         val internalKey = "f:file:${Environment.getExternalStorageDirectory().absolutePath}"
         val volumeKey = "f:file:${sd.absolutePath}"
@@ -369,7 +372,7 @@ class StorageVolumesTest {
     @Test
     fun `removable slot survives unplugging and hides newly attached volumes`() {
         val vm = PaneViewModel(app).apply { io = dispatcher }
-        Prefs.setRootItemOrder(app, RootItems.all.map { it.id }.filter { it != "removable" } + "removable")
+        Prefs.setRootItemOrder(app, 0, RootItems.all.map { it.id }.filter { it != "removable" } + "removable")
         Prefs.setRootItemVisible(app, 0, "removable", false)
         vm.refreshTree()
         addVolume(sd, "SD Card", primary = false)
@@ -474,3 +477,4 @@ class StorageVolumesTest {
         assertFalse("without another plug/unplug the UI should not keep rebuilding the tree", StorageVolumes.refresh(app))
     }
 }
+

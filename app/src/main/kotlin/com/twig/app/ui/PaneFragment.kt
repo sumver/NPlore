@@ -130,6 +130,24 @@ class PaneFragment : Fragment() {
     val viewModel: PaneViewModel by viewModels()
     internal val destinationState: DestinationState by viewModels()
     private lateinit var adapter: FileAdapter
+
+    /** Footer row of the tree: opens the per-pane "Show" dialog (roots and their order). */
+    private val showRootsFooter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+        override fun getItemCount() = 1
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+            val v = LayoutInflater.from(parent.context).inflate(R.layout.item_show_roots, parent, false)
+            v.setOnClickListener {
+                host?.onPaneTouched(this@PaneFragment)
+                val activity = requireActivity() as? androidx.appcompat.app.AppCompatActivity
+                    ?: return@setOnClickListener
+                RootItemsChecklist.show(activity, paneIndex) { viewModel.refreshRootItems() }
+            }
+            return object : RecyclerView.ViewHolder(v) {}
+        }
+
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) = Unit
+    }
     private var pendingDestinationSelection: List<XFile> = emptyList()
 
     private var pendingDataPath: String? = null
@@ -308,7 +326,9 @@ class PaneFragment : Fragment() {
                 if (adapter.isCellAt(position)) 1 else glm.spanCount
         }
         b.list.layoutManager = glm
-        b.list.adapter = adapter
+        // The tree adapter plus a one-row footer: "Show" sits after the last root node and
+        // scrolls with the list, instead of being pinned to the bottom of the window.
+        b.list.adapter = androidx.recyclerview.widget.ConcatAdapter(adapter, showRootsFooter)
         treeIndentation = TreeIndentation(b.list, adapter) { Prefs.autoTreeIndent(requireContext()) }
         val itemDrag = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0) {
             override fun isLongPressDragEnabled() = false
@@ -358,15 +378,6 @@ class PaneFragment : Fragment() {
         b.ivPathIcon.setOnClickListener { b.pathBar.performClick() }
         b.ivPathIcon.setOnLongClickListener { editCurrentPath() }
         b.pathBar.setOnLongClickListener { editCurrentPath() }
-        b.rootShowBar.setOnClickListener {
-            host?.onPaneTouched(this)
-            val activity = requireActivity() as? androidx.appcompat.app.AppCompatActivity
-                ?: return@setOnClickListener
-            RootItemsChecklist.show(activity, paneIndex) {
-                viewModel.refreshRootItems()
-                host?.siblingOf(this)?.viewModel?.refreshRootItems()
-            }
-        }
         var pathDoubleTap = false
         val pathGestures = GestureDetector(requireContext(), object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
