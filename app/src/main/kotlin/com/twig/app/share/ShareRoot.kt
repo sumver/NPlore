@@ -333,11 +333,18 @@ class ShareRoot(
                 return Triple(fs, src.basePath, segs.drop(1))
             }
             is ShareScope.Dir -> {
-                if (segs.firstOrNull() == APPS_SEGMENT) {
-                    val apps = runCatching { FsRegistry.of(com.twig.app.AppsFileSystem.SCHEME) }.getOrNull()
-                        ?: return null
-                    return Triple(apps, "/", segs.drop(1))
+                when (segs.firstOrNull()) {
+                    APPS_SEGMENT -> {
+                        val apps = runCatching { FsRegistry.of(com.twig.app.AppsFileSystem.SCHEME) }.getOrNull()
+                            ?: return null
+                        return Triple(apps, "/", segs.drop(1))
+                    }
+                    SHARE_SEGMENT -> {
+                        val fs = runCatching { FsRegistry.of(sc.scheme) }.getOrNull() ?: return null
+                        return Triple(fs, sc.path, segs.drop(1))
+                    }
                 }
+                // Old page links and WebDAV both still address the shared folder directly.
                 val fs = runCatching { FsRegistry.of(sc.scheme) }.getOrNull() ?: return null
                 return Triple(fs, sc.path, segs)
             }
@@ -409,6 +416,13 @@ class ShareRoot(
          * WebDAV clients see only the real share.
          */
         const val APPS_SEGMENT = "@apps"
+
+        /**
+         * The page's home lists the shared folder and the apps root side by side; the
+         * shared folder itself lives under this segment so the two are siblings. WebDAV is
+         * untouched: its `/` still resolves to the shared directory (see [resolve]).
+         */
+        const val SHARE_SEGMENT = "@share"
 
         /** The prefix of a removable volume's segment (`external-SDCARD`). */
         private const val EXTERNAL_PREFIX = "external-"

@@ -3,6 +3,9 @@ package com.twig.app.share
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.drawable.Drawable
+import android.os.Handler
+import android.os.Looper
 import android.util.Base64
 import android.util.LruCache
 import com.twig.app.OpenFiles
@@ -150,7 +153,21 @@ class WebUi(
         append('{')
         append("\"readOnly\":").append(cfg.readOnly).append(',')
         append("\"csrfHeader\":").append(jsonStr(ShareHandler.CSRF_HEADER)).append(',')
-        append("\"label\":").append(jsonStr(scopeLabel()))
+        append("\"label\":").append(jsonStr(scopeLabel())).append(',')
+        // Tree roots: a directory share opens with the shared folder and installed apps as
+        // siblings; all-sources mode keeps its single virtual root.
+        append("\"roots\":[")
+        when (cfg.scope) {
+            is ShareScope.Dir -> {
+                append("{\"path\":").append(jsonStr("/" + ShareRoot.SHARE_SEGMENT))
+                    .append(",\"label\":").append(jsonStr(scopeLabel())).append("},")
+                append("{\"path\":").append(jsonStr("/" + ShareRoot.APPS_SEGMENT))
+                    .append(",\"label\":").append(jsonStr(str(R.string.apps_root))).append('}')
+            }
+            ShareScope.AllSources -> append("{\"path\":\"/\",\"label\":")
+                .append(jsonStr(str(R.string.share_scope_all))).append('}')
+        }
+        append(']')
         append('}')
     }
 
@@ -214,6 +231,18 @@ class WebUi(
         }
         val dir = root.resolve(req.path)
         if (dir == null || !dir.isDir) { jsonError(res, 404, "Not found"); return }
+        // A directory-scoped share opens on a home page with two sibling roots: the shared
+        // folder and installed apps. WebDAV's "/" is unaffected — it still resolves to the
+        // shared folder (see ShareRoot.entry).
+        if (cfg.scope is ShareScope.Dir && req.path.trim('/').isEmpty()) {
+            val home = "{\"path\":\"/\",\"parent\":null,\"root\":${jsonStr(scopeLabel())},\"writable\":false,\"entries\":[" +
+                "{\"name\":${jsonStr(ShareRoot.SHARE_SEGMENT)},\"label\":${jsonStr(scopeLabel())}," +
+                "\"dir\":true,\"size\":-1,\"mtime\":0}," +
+                "{\"name\":${jsonStr(ShareRoot.APPS_SEGMENT)},\"label\":${jsonStr(str(R.string.apps_root))}," +
+                "\"dir\":true,\"size\":-1,\"mtime\":0}]}"
+            res.send(200, JSON, home.toByteArray(Charsets.UTF_8))
+            return
+        }
         val children = runCatching { root.list(dir) }.getOrElse {
             jsonError(res, 500, it.message ?: it::class.java.simpleName)
             return
@@ -226,15 +255,6 @@ class WebUi(
         sb.append(",\"writable\":").append(!cfg.readOnly && root.writable(dir) && dir.canWrite)
         sb.append(",\"entries\":[")
         var first = true
-        // A directory-scoped share gets one extra root of its own: installed apps. It is
-        // read-only, resolved by ShareRoot like any other path, and never part of the
-        // WebDAV tree (only this page links it).
-        if (cfg.scope is ShareScope.Dir && req.path.trim('/').isEmpty()) {
-            sb.append("{\"name\":").append(jsonStr(ShareRoot.APPS_SEGMENT))
-            sb.append(",\"label\":").append(jsonStr(str(R.string.apps_root)))
-            sb.append(",\"dir\":true,\"size\":-1,\"mtime\":0}")
-            first = false
-        }
         children.forEach { f ->
             if (!first) sb.append(',')
             first = false
@@ -383,13 +403,44 @@ class WebUi(
     /** The APK's own icon, drawn into a 96 px tile (the package icon has no fixed size). */
     private fun apkThumb(file: XFile): Pair<String, ByteArray>? {
         val drawable = FileIcons.loadNow(ctx, file) ?: return null
-        val size = 96
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        drawable.setBounds(0, 0, size, size)
-        drawable.draw(Canvas(bmp))
+        val bmp = rasterIcon(drawable) ?: return null
         val out = ByteArrayOutputStream()
         if (!bmp.compress(Bitmap.CompressFormat.PNG, 100, out)) return null
         return "image/png" to out.toByteArray()
+    }
+
+    /**
+     * Rasterise an app icon.
+     *
+     * ★ App icons are `AdaptiveIconDrawable`s **owned by `FileIcons`' cache** and drawn by
+     * the app's own grid. Drawing that shared instance from an HTTP worker raced with the
+     * RecyclerView's draw and crashed in libhwui (`SIGSEGV` in `SkCanvas::isClipEmpty`,
+     * seen on Lineage 22 / MIUI). So: take a private copy from the constant state, and draw
+     * it on the main thread, where drawables are meant to be drawn; the worker only waits.
+     */
+    private fun rasterIcon(drawable: Drawable): Bitmap? {
+        val copy = runCatching {
+            drawable.constantState?.newDrawable(ctx.resources)?.mutate()
+        }.getOrNull() ?: drawable
+        fun render(): Bitmap {
+            val bmp = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+            copy.setBounds(0, 0, 96, 96)
+            copy.draw(Canvas(bmp))
+            return bmp
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) return runCatching { render() }.getOrNull()
+        val latch = java.util.concurrent.CountDownLatch(1)
+        var out: Bitmap? = null
+        val posted = Handler(Looper.getMainLooper()).post {
+            try {
+                out = runCatching { render() }.getOrNull()
+            } finally {
+                latch.countDown()
+            }
+        }
+        if (!posted) return null
+        latch.await(3, java.util.concurrent.TimeUnit.SECONDS)
+        return out
     }
 
     // ---- Write operations (browser form) ----

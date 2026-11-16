@@ -306,13 +306,23 @@
 
   // ---------- tree ----------
 
+  function roots() {
+    return (CFG.roots && CFG.roots.length) ? CFG.roots : [{ path: '/', label: CFG.label || '/' }];
+  }
+
+  function treeRow(path, label, depth, expanded, hasKids) {
+    return '<div class="trow' + (norm(path) === norm(S.path) ? ' active' : '') +
+      '" data-path="' + esc(path) + '" data-dir="1" style="padding-left:' + (depth * 14 + 2) + 'px">' +
+      '<span class="texp' + (hasKids ? (expanded ? ' open' : '') : ' none') + '">\u25B6</span>' +
+      icon('i-folder', 'ticon') + '<span class="tname">' + esc(label) + '</span></div>';
+  }
+
   function renderTree() {
-    var out = [];
-    var active = norm(S.path);
-    out.push('<div class="trow' + (active === '/' ? ' active' : '') + '" data-path="/" data-dir="1">' +
-      '<span class="texp' + (S.expanded['/'] ? ' open' : '') + '">\u25B6</span>' +
-      icon('i-folder', 'ticon') + '<span class="tname">' + esc(S.rootLabel) + '</span></div>');
-    appendTree(out, '/', 1);
+    var out = [], rs = roots(), i;
+    for (i = 0; i < rs.length; i++) {
+      out.push(treeRow(rs[i].path, rs[i].label, 0, !!S.expanded[rs[i].path], true));
+      appendTree(out, rs[i].path, 1);
+    }
     $('tree').innerHTML = out.join('');
     var on = document.querySelector('.trow.active');
     if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
@@ -333,10 +343,7 @@
       if (!e.dir) continue;
       if (!S.hidden && e.name.charAt(0) === '.') continue;
       p = joinPath(path, e.name);
-      var disp = e.label || e.name;
-      out.push('<div class="trow' + (p === norm(S.path) ? ' active' : '') + '" data-path="' + esc(p) + '" data-dir="1" style="padding-left:' + (depth * 14 + 2) + 'px">' +
-        '<span class="texp' + (S.expanded[p] ? ' open' : '') + '">\u25B6</span>' +
-        icon('i-folder', 'ticon') + '<span class="tname">' + esc(disp) + '</span></div>');
+      out.push(treeRow(p, e.label || e.name, depth, !!S.expanded[p], true));
       appendTree(out, p, depth + 1);
     }
   }
@@ -355,11 +362,26 @@
   }
 
   function syncTree() {
-    var ps = parts(S.path);
-    S.expanded['/'] = true;
+    var rs = roots(), chain = null, i;
+    for (i = 0; i < rs.length; i++) {
+      var root = norm(rs[i].path);
+      var here = norm(S.path);
+      if (here === root || here.indexOf(root === '/' ? '/' : root + '/') === 0) {
+        var rel = root === '/' ? here.replace(/^\/+/, '') : here.slice(root.length).replace(/^\/+/, '');
+        var ps = rel ? rel.split('/').filter(function (x) { return x; }) : [];
+        chain = [root];
+        var cur = root;
+        for (var j = 0; j < ps.length; j++) {
+          cur = cur === '/' ? '/' + ps[j] : cur + '/' + ps[j];
+          chain.push(cur);
+        }
+        break;
+      }
+    }
+    if (!chain) { renderTree(); return; }
     function step(i) {
-      if (i >= ps.length) { renderTree(); return; }
-      var p = '/' + ps.slice(0, i + 1).join('/');
+      if (i >= chain.length) { renderTree(); return; }
+      var p = chain[i];
       S.expanded[p] = true;
       if (S.treeKids[p] == null) {
         list(p, function (err, data) {
@@ -369,12 +391,7 @@
         });
       } else step(i + 1);
     }
-    if (S.treeKids['/'] == null) {
-      list('/', function (err, data) {
-        if (!err) S.treeKids['/'] = data.entries || [];
-        step(0);
-      });
-    } else step(0);
+    step(0);
   }
 
   // ---------- navigation ----------
