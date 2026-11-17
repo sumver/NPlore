@@ -517,6 +517,14 @@
     <string name="settings_sniff_types_desc">확장자 없는 파일의 처음 4 KB를 읽어 아이콘, 뷰어, 미리보기를 선택합니다. 네트워크에서도 파일마다 소량을 읽습니다</string>
     <string name="settings_bold_folders">폴더 이름 굵게</string>
     <string name="settings_bold_folders_desc">폴더 이름만 굵게 표시되고 파일 이름은 그대로입니다.</string>
+    <string name="settings_section_appearance">모양</string>
+    <string name="settings_section_layout">레이아웃</string>
+    <string name="settings_section_list">목록 내용</string>
+    <string name="settings_section_grid_thumbs">그리드 및 썸네일</string>
+    <string name="settings_section_actions">동작 및 피드백</string>
+    <string name="settings_section_media">미디어</string>
+    <string name="settings_section_advanced">보안 및 고급</string>
+    <string name="settings_dependent_off">꺼짐</string>
     <string name="settings_row_divider">구분선</string>
     <string name="settings_row_divider_desc">목록 행 사이에 옅은 선 표시</string>
     <string name="settings_section_grid">격자 보기</string>

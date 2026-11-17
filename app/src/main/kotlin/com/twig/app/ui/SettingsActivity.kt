@@ -16,6 +16,8 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatDelegate
+import com.twig.app.AppTheme
 import com.twig.app.TwigActivity
 import androidx.appcompat.widget.SwitchCompat
 import androidx.appcompat.widget.Toolbar
@@ -38,14 +40,14 @@ import rikka.shizuku.Shizuku
 class SettingsActivity : TwigActivity() {
 
     private lateinit var list: LinearLayout
+
+    /** Rows of the card currently being filled; [section] swaps it, [addRow] appends to it. */
+    private lateinit var group: LinearLayout
     private val dp get() = resources.displayMetrics.density
 
-    private lateinit var folderCountsLocalOnlyRow: View
-    private lateinit var unixPermissionsOctalRow: View
-    private lateinit var toolbarAtBottomRow: View
-
-    /** Thumbnail sub-item rows (greyed out and disabled when the master switch is off). */
-    private val thumbRows = ArrayList<View>()
+    /** A row whose enabled state follows a parent switch, plus its "off" tag. */
+    private class Dep(val row: View, val tag: TextView, val parent: () -> Boolean)
+    private val deps = ArrayList<Dep>()
 
     // The whole companion is no longer private: PROJECT_URL must be readable by tests (the other two stay private).
     internal companion object {
@@ -169,9 +171,13 @@ class SettingsActivity : TwigActivity() {
 
     private fun build() {
         list.removeAllViews()
-        thumbRows.clear()
+        deps.clear()
 
-        section(getString(R.string.settings_section_display))
+        // Grouped by what the user is trying to change, not by which class owns the
+        // preference. Each group is one rounded card; rows that only make sense while a
+        // parent switch is on are indented and tagged instead of merely greyed out.
+        section(getString(R.string.settings_section_appearance))
+        themeRow()
         // After picking a language AppCompatDelegate recreates all Activities (including
         // this page) in the new language, so the entire page's text refreshes — no need
         // to build() ourselves.
@@ -181,22 +187,6 @@ class SettingsActivity : TwigActivity() {
             get = { LanguagePref.current() },
             set = { LanguagePref.apply(it) },
             titleIcon = R.drawable.ic_translate,
-        )
-        choiceRow(
-            getString(R.string.settings_pane_layout),
-            arrayOf(getString(R.string.pane_layout_follow_orientation),
-                getString(R.string.pane_layout_single), getString(R.string.pane_layout_dual)),
-            get = { Prefs.paneLayout(this) },
-            set = { Prefs.setPaneLayout(this, it) },
-        )
-        choiceRow(
-            getString(R.string.settings_date_format),
-            arrayOf(
-                getString(R.string.date_format_system), getString(R.string.date_format_ymd),
-                getString(R.string.date_format_dmy), getString(R.string.date_format_mdy),
-            ),
-            get = { Prefs.dateFormat(this) },
-            set = { Prefs.setDateFormat(this, it) },
         )
         choiceRow(
             getString(R.string.action_density),
@@ -220,90 +210,29 @@ class SettingsActivity : TwigActivity() {
             set = { Prefs.setBoldFolders(this, it) },
         )
         switchRow(
-            getString(R.string.settings_tap_row_to_select), getString(R.string.settings_tap_row_to_select_desc),
-            get = { Prefs.tapRowToSelect(this) },
-            set = { Prefs.setTapRowToSelect(this, it) },
-        )
-        switchRow(
-            getString(R.string.settings_folder_counts), getString(R.string.settings_folder_counts_desc),
-            get = { Prefs.folderCounts(this) },
-            set = { Prefs.setFolderCounts(this, it); applyEnabled() },
-        )
-        folderCountsLocalOnlyRow = switchRow(
-            getString(R.string.settings_folder_counts_local_only),
-            getString(R.string.settings_folder_counts_local_only_desc),
-            get = { Prefs.folderCountsLocalOnly(this) },
-            set = { Prefs.setFolderCountsLocalOnly(this, it) },
-        )
-        switchRow(
-            getString(R.string.settings_unix_permissions), getString(R.string.settings_unix_permissions_desc),
-            get = { Prefs.unixPermissions(this) },
-            set = { Prefs.setUnixPermissions(this, it); applyEnabled() },
-        )
-        unixPermissionsOctalRow = switchRow(
-            getString(R.string.settings_unix_permissions_octal), getString(R.string.settings_unix_permissions_octal_desc),
-            get = { Prefs.unixPermissionsOctal(this) },
-            set = { Prefs.setUnixPermissionsOctal(this, it) },
-        )
-        switchRow(
-            getString(R.string.settings_show_hidden), getString(R.string.settings_show_hidden_desc),
-            get = { Prefs.showHidden(this) },
-            set = { Prefs.setShowHidden(this, it) },
-        )
-        switchRow(
-            getString(R.string.settings_current_user_internal_storage_only),
-            getString(R.string.settings_current_user_internal_storage_only_desc),
-            get = { Prefs.currentUserInternalStorageOnly(this) },
-            set = { Prefs.setCurrentUserInternalStorageOnly(this, it) },
-        )
-        switchRow(
-            getString(R.string.settings_sniff_types), getString(R.string.settings_sniff_types_desc),
-            get = { Prefs.sniffTypes(this) },
-            set = { Prefs.setSniffTypes(this, it) },
-        )
-        switchRow(
-            getString(R.string.settings_ask_open), getString(R.string.settings_ask_open_desc),
-            get = { Prefs.askOpenWith(this) },
-            set = { Prefs.setAskOpenWith(this, it) },
-        )
-        actionRow(
-            getString(R.string.settings_clear_open_defaults),
-            getString(R.string.settings_open_defaults_count, Prefs.openDefaultCount(this)),
-        ) { subtitle ->
-            Prefs.clearOpenDefaults(this)
-            subtitle.text = getString(R.string.settings_open_defaults_count, 0)
-            Toast.makeText(this, R.string.msg_cache_cleared, Toast.LENGTH_SHORT).show()
-        }
-        switchRow(
             getString(R.string.settings_row_divider), getString(R.string.settings_row_divider_desc),
             get = { Prefs.rowDivider(this) },
             set = { Prefs.setRowDivider(this, it) },
         )
-        switchRow(
-            getString(R.string.settings_auto_tree_indent), getString(R.string.settings_auto_tree_indent_desc),
-            get = { Prefs.autoTreeIndent(this) },
-            set = { Prefs.setAutoTreeIndent(this, it) },
-        )
 
+        section(getString(R.string.settings_section_layout))
+        choiceRow(
+            getString(R.string.settings_pane_layout),
+            arrayOf(getString(R.string.pane_layout_follow_orientation),
+                getString(R.string.pane_layout_single), getString(R.string.pane_layout_dual)),
+            get = { Prefs.paneLayout(this) },
+            set = { Prefs.setPaneLayout(this, it) },
+        )
         switchRow(
             getString(R.string.settings_hide_toolbar), getString(R.string.settings_hide_toolbar_desc),
             get = { Prefs.hideTitleBarPortrait(this) },
             set = { Prefs.setHideTitleBarPortrait(this, it); applyEnabled() },
         )
-        toolbarAtBottomRow = switchRow(
+        switchRow(
             getString(R.string.settings_toolbar_bottom), getString(R.string.settings_toolbar_bottom_desc),
             get = { Prefs.toolbarAtBottom(this) },
             set = { Prefs.setToolbarAtBottom(this, it) },
-        )
-        switchRow(
-            getString(R.string.settings_show_terminal_entry), getString(R.string.settings_show_entry_desc),
-            get = { Prefs.showTerminalEntry(this) },
-            set = { Prefs.setShowTerminalEntry(this, it) },
-        )
-        switchRow(
-            getString(R.string.settings_show_music_entry), getString(R.string.settings_show_entry_desc),
-            get = { Prefs.showMusicEntry(this) },
-            set = { Prefs.setShowMusicEntry(this, it) },
+            parent = { !Prefs.hideTitleBarPortrait(this) },
         )
         switchRow(
             getString(R.string.settings_hide_path_bar_single_pane), getString(R.string.settings_hide_path_bar_single_pane_desc),
@@ -315,19 +244,73 @@ class SettingsActivity : TwigActivity() {
             get = { Prefs.pathBarAtBottom(this) },
             set = { Prefs.setPathBarAtBottom(this, it) },
         )
-        choiceRow(
-            getString(R.string.settings_back_action),
-            arrayOf(
-                getString(R.string.settings_back_close),
-                getString(R.string.settings_back_exit),
-                getString(R.string.settings_back_up),
-                getString(R.string.settings_back_up_exit),
-            ),
-            get = { Prefs.backAction(this).ordinal },
-            set = { Prefs.setBackAction(this, Prefs.BackAction.entries[it]) },
+        switchRow(
+            getString(R.string.settings_show_terminal_entry), getString(R.string.settings_show_entry_desc),
+            get = { Prefs.showTerminalEntry(this) },
+            set = { Prefs.setShowTerminalEntry(this, it) },
+        )
+        switchRow(
+            getString(R.string.settings_show_music_entry), getString(R.string.settings_show_entry_desc),
+            get = { Prefs.showMusicEntry(this) },
+            set = { Prefs.setShowMusicEntry(this, it) },
         )
 
-        section(getString(R.string.settings_section_grid))
+        section(getString(R.string.settings_section_list))
+        choiceRow(
+            getString(R.string.settings_date_format),
+            arrayOf(
+                getString(R.string.date_format_system), getString(R.string.date_format_ymd),
+                getString(R.string.date_format_dmy), getString(R.string.date_format_mdy),
+            ),
+            get = { Prefs.dateFormat(this) },
+            set = { Prefs.setDateFormat(this, it) },
+        )
+        switchRow(
+            getString(R.string.settings_show_hidden), getString(R.string.settings_show_hidden_desc),
+            get = { Prefs.showHidden(this) },
+            set = { Prefs.setShowHidden(this, it) },
+        )
+        switchRow(
+            getString(R.string.settings_folder_counts), getString(R.string.settings_folder_counts_desc),
+            get = { Prefs.folderCounts(this) },
+            set = { Prefs.setFolderCounts(this, it); applyEnabled() },
+        )
+        switchRow(
+            getString(R.string.settings_folder_counts_local_only),
+            getString(R.string.settings_folder_counts_local_only_desc),
+            get = { Prefs.folderCountsLocalOnly(this) },
+            set = { Prefs.setFolderCountsLocalOnly(this, it) },
+            parent = { Prefs.folderCounts(this) },
+        )
+        switchRow(
+            getString(R.string.settings_unix_permissions), getString(R.string.settings_unix_permissions_desc),
+            get = { Prefs.unixPermissions(this) },
+            set = { Prefs.setUnixPermissions(this, it); applyEnabled() },
+        )
+        switchRow(
+            getString(R.string.settings_unix_permissions_octal), getString(R.string.settings_unix_permissions_octal_desc),
+            get = { Prefs.unixPermissionsOctal(this) },
+            set = { Prefs.setUnixPermissionsOctal(this, it) },
+            parent = { Prefs.unixPermissions(this) },
+        )
+        switchRow(
+            getString(R.string.settings_auto_tree_indent), getString(R.string.settings_auto_tree_indent_desc),
+            get = { Prefs.autoTreeIndent(this) },
+            set = { Prefs.setAutoTreeIndent(this, it) },
+        )
+        switchRow(
+            getString(R.string.settings_sniff_types), getString(R.string.settings_sniff_types_desc),
+            get = { Prefs.sniffTypes(this) },
+            set = { Prefs.setSniffTypes(this, it) },
+        )
+        switchRow(
+            getString(R.string.settings_current_user_internal_storage_only),
+            getString(R.string.settings_current_user_internal_storage_only_desc),
+            get = { Prefs.currentUserInternalStorageOnly(this) },
+            set = { Prefs.setCurrentUserInternalStorageOnly(this, it) },
+        )
+
+        section(getString(R.string.settings_section_grid_thumbs))
         choiceRow(
             getString(R.string.settings_grid_mode),
             arrayOf(
@@ -356,8 +339,90 @@ class SettingsActivity : TwigActivity() {
             get = { Prefs.thumbsGridNames(this) },
             set = { Prefs.setThumbsGridNames(this, it) },
         )
+        switchRow(
+            getString(R.string.settings_thumbs_switch), getString(R.string.settings_thumbs_switch_desc),
+            get = { Prefs.thumbs(this) },
+            set = { Prefs.setThumbs(this, it); applyEnabled() },
+        )
+        switchRow(
+            getString(R.string.settings_thumbs_network),
+            getString(R.string.settings_thumbs_network_desc),
+            get = { Prefs.thumbsNetwork(this) },
+            set = { Prefs.setThumbsNetwork(this, it) },
+            parent = { Prefs.thumbs(this) },
+        )
+        switchRow(
+            getString(R.string.settings_thumbs_embedded), getString(R.string.settings_thumbs_embedded_desc),
+            get = { Prefs.thumbsEmbedded(this) },
+            set = { Prefs.setThumbsEmbedded(this, it) },
+            parent = { Prefs.thumbs(this) },
+        )
+        switchRow(
+            getString(R.string.settings_thumbs_playback_progress), getString(R.string.settings_thumbs_playback_progress_desc),
+            get = { Prefs.thumbsPlaybackProgress(this) },
+            set = { Prefs.setThumbsPlaybackProgress(this, it) },
+            parent = { Prefs.thumbs(this) },
+        )
+        actionRow(
+            getString(R.string.settings_clear_thumbs_cache),
+            Format.size(Thumbs.cacheBytes(this)),
+            parent = { Prefs.thumbs(this) },
+        ) { subtitle ->
+            Thumbs.clearCache(this)
+            subtitle.text = Format.size(0)
+            Toast.makeText(this, R.string.msg_cache_cleared, Toast.LENGTH_SHORT).show()
+        }
 
-        section(getString(R.string.settings_section_slideshow))
+        section(getString(R.string.settings_section_actions))
+        switchRow(
+            getString(R.string.settings_tap_row_to_select), getString(R.string.settings_tap_row_to_select_desc),
+            get = { Prefs.tapRowToSelect(this) },
+            set = { Prefs.setTapRowToSelect(this, it) },
+        )
+        switchRow(
+            getString(R.string.settings_ask_open), getString(R.string.settings_ask_open_desc),
+            get = { Prefs.askOpenWith(this) },
+            set = { Prefs.setAskOpenWith(this, it) },
+        )
+        actionRow(
+            getString(R.string.settings_clear_open_defaults),
+            getString(R.string.settings_open_defaults_count, Prefs.openDefaultCount(this)),
+        ) { subtitle ->
+            Prefs.clearOpenDefaults(this)
+            subtitle.text = getString(R.string.settings_open_defaults_count, 0)
+            Toast.makeText(this, R.string.msg_cache_cleared, Toast.LENGTH_SHORT).show()
+        }
+        choiceRow(
+            getString(R.string.settings_back_action),
+            arrayOf(
+                getString(R.string.settings_back_close),
+                getString(R.string.settings_back_exit),
+                getString(R.string.settings_back_up),
+                getString(R.string.settings_back_up_exit),
+            ),
+            get = { Prefs.backAction(this).ordinal },
+            set = { Prefs.setBackAction(this, Prefs.BackAction.entries[it]) },
+        )
+        switchRow(
+            getString(R.string.settings_completion_vibration), getString(R.string.settings_completion_vibration_desc),
+            get = { Prefs.vibrateOnCompletion(this) }, set = { Prefs.setVibrateOnCompletion(this, it) },
+        )
+        switchRow(
+            getString(R.string.settings_foreground_completion), getString(R.string.settings_foreground_completion_desc),
+            get = { Prefs.foregroundCompletionNotifications(this) },
+            set = { on ->
+                Prefs.setForegroundCompletionNotifications(this, on)
+                if (on && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+                    android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 2)
+                }
+            },
+        )
+        switchRow(getString(R.string.settings_trash_enabled), getString(R.string.settings_trash_enabled_desc),
+            get = { Prefs.trashEnabled(this) }, set = { Prefs.setTrashEnabled(this, it) })
+
+        section(getString(R.string.settings_section_media))
+        subsection(getString(R.string.settings_section_slideshow))
         val intervals = Prefs.SLIDESHOW_INTERVALS_MS
         // 1 s / 1.5 s / 2 s and then +1.5 s steps: whole seconds print without a decimal,
         // halves use the locale's separator ("1,5 s" in German, not "1.5 s").
@@ -395,139 +460,7 @@ class SettingsActivity : TwigActivity() {
             set = { Prefs.setSlideshowMaxImages(this, maxCounts[it]) },
         )
 
-        section(getString(R.string.settings_section_thumbs))
-        switchRow(
-            getString(R.string.settings_thumbs_switch), getString(R.string.settings_thumbs_switch_desc),
-            get = { Prefs.thumbs(this) },
-            set = { Prefs.setThumbs(this, it); applyEnabled() },
-        )
-        thumbRows += switchRow(
-            getString(R.string.settings_thumbs_network),
-            getString(R.string.settings_thumbs_network_desc),
-            get = { Prefs.thumbsNetwork(this) },
-            set = { Prefs.setThumbsNetwork(this, it) },
-        )
-        thumbRows += switchRow(
-            getString(R.string.settings_thumbs_embedded), getString(R.string.settings_thumbs_embedded_desc),
-            get = { Prefs.thumbsEmbedded(this) },
-            set = { Prefs.setThumbsEmbedded(this, it) },
-        )
-        thumbRows += switchRow(
-            getString(R.string.settings_thumbs_playback_progress), getString(R.string.settings_thumbs_playback_progress_desc),
-            get = { Prefs.thumbsPlaybackProgress(this) },
-            set = { Prefs.setThumbsPlaybackProgress(this, it) },
-        )
-        thumbRows += actionRow(getString(R.string.settings_clear_thumbs_cache), Format.size(Thumbs.cacheBytes(this))) { subtitle ->
-            Thumbs.clearCache(this)
-            subtitle.text = Format.size(0)
-            Toast.makeText(this, R.string.msg_cache_cleared, Toast.LENGTH_SHORT).show()
-        }
-
-        section(getString(R.string.settings_operation_notifications))
-        switchRow(
-            getString(R.string.settings_completion_vibration), getString(R.string.settings_completion_vibration_desc),
-            get = { Prefs.vibrateOnCompletion(this) }, set = { Prefs.setVibrateOnCompletion(this, it) },
-        )
-        switchRow(
-            getString(R.string.settings_foreground_completion), getString(R.string.settings_foreground_completion_desc),
-            get = { Prefs.foregroundCompletionNotifications(this) },
-            set = { on ->
-                Prefs.setForegroundCompletionNotifications(this, on)
-                if (on && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
-                    android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                    requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 2)
-                }
-            },
-        )
-
-        section(getString(R.string.trash_title))
-        switchRow(getString(R.string.settings_trash_enabled), getString(R.string.settings_trash_enabled_desc),
-            get = { Prefs.trashEnabled(this) }, set = { Prefs.setTrashEnabled(this, it) })
-
-        section(getString(R.string.settings_section_security))
-        actionRow(getString(R.string.settings_master_pw), SecurityUi.masterSubtitle(this)) { sub ->
-            SecurityUi.showMaster(this) { sub.text = SecurityUi.masterSubtitle(this) }
-        }
-        actionRow(getString(R.string.settings_backup_export), getString(R.string.settings_backup_export_desc)) { _ ->
-            SecurityUi.askExportPassword(this) { pw ->
-                exportPassword = pw
-                backupExport.launch(
-                    PickerActivity.dirIntent(this, getString(R.string.backup_pick_dir)),
-                )
-            }
-        }
-        actionRow(getString(R.string.settings_backup_import), getString(R.string.settings_backup_import_desc)) { _ ->
-            backupImport.launch(
-                PickerActivity.pathIntentAny(this, getString(R.string.backup_pick_file)),
-            )
-        }
-
-        section(getString(R.string.settings_section_privileged))
-        actionRow(getString(R.string.settings_privileged), privilegedSubtitle()) { sub ->
-            val options = arrayOf(
-                getString(R.string.priv_mode_off),
-                getString(R.string.priv_mode_root),
-                getString(R.string.priv_mode_shizuku),
-            )
-            AlertDialog.Builder(this)
-                // ★ The description must go via setCustomTitle, not setMessage — AlertDialog's
-                // content panel only fits one thing; when both message and the choice list
-                // are set, the message wins and **the list is not rendered at all**.
-                // The result: the dialog only shows the description and "Cancel", with no
-                // selectable option, while the code looks perfectly fine (this is how it
-                // shipped at 0.x — nobody could select anything).
-                .setCustomTitle(dialogHeader(getString(R.string.settings_privileged), getString(R.string.priv_note_shizuku)))
-                .setSingleChoiceItems(options, Privileged.active) { dlg, w ->
-                    dlg.dismiss()
-                    choosePrivileged(w, sub)
-                }
-                .setNegativeButton(R.string.dialog_cancel, null)
-                .show()
-        }
-
-        section(getString(R.string.settings_section_terminal))
-        actionRow(getString(R.string.settings_term_font), fontSubtitle()) { sub ->
-            val custom = TerminalFont.currentName(this)
-            val items = if (custom != null) {
-                arrayOf(
-                    getString(R.string.settings_term_font_import),
-                    getString(R.string.settings_term_font_reset),
-                )
-            } else {
-                arrayOf(getString(R.string.settings_term_font_import))
-            }
-            AlertDialog.Builder(this)
-                .setTitle(R.string.settings_term_font)
-                .setItems(items) { _, w ->
-                    if (w == 0) {
-                        // MIME uses */*: many file apps don't give ttf the correct MIME, pinning it would
-                        // prevent selection
-                        fontPicker.launch(PickerActivity.intent(this, getString(R.string.settings_term_font)))
-                    } else {
-                        TerminalFont.clear(this)
-                        sub.text = fontSubtitle()
-                    }
-                }
-                .setNegativeButton(R.string.dialog_cancel, null)
-                .show()
-        }
-
-        actionRow(getString(R.string.settings_term_colors), colorsSubtitle()) { _ ->
-            TermColors.showPicker(
-                this,
-                { colorsPicker.launch(PickerActivity.intent(this, getString(R.string.settings_term_colors))) },
-                { build() },
-            )
-        }
-
-        section(getString(R.string.settings_section_text))
-        // The subtitle shows "the current order" rather than a feature description:
-        // the description is in the dialog, while the order is the only state for this item.
-        actionRow(getString(R.string.settings_text_charsets), TextCharsetPicker.subtitle(this)) { sub ->
-            TextCharsetPicker.show(this) { sub.text = TextCharsetPicker.subtitle(this) }
-        }
-
-        section(getString(R.string.settings_section_player))
+        subsection(getString(R.string.settings_section_player))
         switchRow(
             getString(R.string.settings_start_videos_without_audio),
             getString(R.string.settings_start_videos_without_audio_desc),
@@ -570,6 +503,13 @@ class SettingsActivity : TwigActivity() {
             get = { Prefs.fillCutout(this) },
             set = { Prefs.setFillCutout(this, it) },
         )
+        switchRow(
+            getString(R.string.settings_remember_media),
+            getString(R.string.settings_remember_media_desc, MediaPrefStore.MAX),
+            get = { Prefs.rememberMediaPrefs(this) },
+            set = { Prefs.setRememberMediaPrefs(this, it) },
+        )
+        // Clean-up actions sit at the end of their group, away from the switches.
         actionRow(
             getString(R.string.settings_clear_playback),
             getString(R.string.settings_playback_count, PlaybackStore.all(this).size),
@@ -578,12 +518,6 @@ class SettingsActivity : TwigActivity() {
             subtitle.text = getString(R.string.settings_playback_count, 0)
             Toast.makeText(this, R.string.msg_cache_cleared, Toast.LENGTH_SHORT).show()
         }
-        switchRow(
-            getString(R.string.settings_remember_media),
-            getString(R.string.settings_remember_media_desc, MediaPrefStore.MAX),
-            get = { Prefs.rememberMediaPrefs(this) },
-            set = { Prefs.setRememberMediaPrefs(this, it) },
-        )
         actionRow(
             getString(R.string.settings_clear_media_prefs),
             getString(R.string.settings_playback_count, MediaPrefStore.count(this)),
@@ -593,7 +527,7 @@ class SettingsActivity : TwigActivity() {
             Toast.makeText(this, R.string.msg_cache_cleared, Toast.LENGTH_SHORT).show()
         }
 
-        section(getString(R.string.settings_section_music))
+        subsection(getString(R.string.settings_section_music))
         val cacheCounts = intArrayOf(3, 5, 8, 10, 15)
         choiceRow(
             getString(R.string.settings_audio_cache_count),
@@ -607,6 +541,79 @@ class SettingsActivity : TwigActivity() {
             Toast.makeText(this, R.string.msg_cache_cleared, Toast.LENGTH_SHORT).show()
         }
 
+        section(getString(R.string.settings_section_advanced))
+        actionRow(getString(R.string.settings_master_pw), SecurityUi.masterSubtitle(this)) { sub ->
+            SecurityUi.showMaster(this) { sub.text = SecurityUi.masterSubtitle(this) }
+        }
+        actionRow(getString(R.string.settings_backup_export), getString(R.string.settings_backup_export_desc)) { _ ->
+            SecurityUi.askExportPassword(this) { pw ->
+                exportPassword = pw
+                backupExport.launch(
+                    PickerActivity.dirIntent(this, getString(R.string.backup_pick_dir)),
+                )
+            }
+        }
+        actionRow(getString(R.string.settings_backup_import), getString(R.string.settings_backup_import_desc)) { _ ->
+            backupImport.launch(
+                PickerActivity.pathIntentAny(this, getString(R.string.backup_pick_file)),
+            )
+        }
+        actionRow(getString(R.string.settings_privileged), privilegedSubtitle()) { sub ->
+            val options = arrayOf(
+                getString(R.string.priv_mode_off),
+                getString(R.string.priv_mode_root),
+                getString(R.string.priv_mode_shizuku),
+            )
+            AlertDialog.Builder(this)
+                // ★ The description must go via setCustomTitle, not setMessage — AlertDialog's
+                // content panel only fits one thing; when both message and the choice list
+                // are set, the message wins and **the list is not rendered at all**.
+                .setCustomTitle(dialogHeader(getString(R.string.settings_privileged), getString(R.string.priv_note_shizuku)))
+                .setSingleChoiceItems(options, Privileged.active) { dlg, w ->
+                    dlg.dismiss()
+                    choosePrivileged(w, sub)
+                }
+                .setNegativeButton(R.string.dialog_cancel, null)
+                .show()
+        }
+        actionRow(getString(R.string.settings_term_font), fontSubtitle()) { sub ->
+            val custom = TerminalFont.currentName(this)
+            val items = if (custom != null) {
+                arrayOf(
+                    getString(R.string.settings_term_font_import),
+                    getString(R.string.settings_term_font_reset),
+                )
+            } else {
+                arrayOf(getString(R.string.settings_term_font_import))
+            }
+            AlertDialog.Builder(this)
+                .setTitle(R.string.settings_term_font)
+                .setItems(items) { _, w ->
+                    if (w == 0) {
+                        // MIME uses */*: many file apps don't give ttf the correct MIME, pinning it would
+                        // prevent selection
+                        fontPicker.launch(PickerActivity.intent(this, getString(R.string.settings_term_font)))
+                    } else {
+                        TerminalFont.clear(this)
+                        sub.text = fontSubtitle()
+                    }
+                }
+                .setNegativeButton(R.string.dialog_cancel, null)
+                .show()
+        }
+        actionRow(getString(R.string.settings_term_colors), colorsSubtitle()) { _ ->
+            TermColors.showPicker(
+                this,
+                { colorsPicker.launch(PickerActivity.intent(this, getString(R.string.settings_term_colors))) },
+                { build() },
+            )
+        }
+        // The subtitle shows "the current order" rather than a feature description:
+        // the description is in the dialog, while the order is the only state for this item.
+        actionRow(getString(R.string.settings_text_charsets), TextCharsetPicker.subtitle(this)) { sub ->
+            TextCharsetPicker.show(this) { sub.text = TextCharsetPicker.subtitle(this) }
+        }
+
         section(getString(R.string.settings_section_about))
         // The subtitle shows the version directly: this item is probably tapped mostly to
         // see "which version am I on", so it's best visible without tapping.
@@ -615,20 +622,36 @@ class SettingsActivity : TwigActivity() {
         applyEnabled()
     }
 
+    /** Theme is a top-bar toggle too, but "where is the theme setting" belongs here as well. */
+    private fun themeRow() {
+        val modes = intArrayOf(
+            AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM,
+            AppCompatDelegate.MODE_NIGHT_NO,
+            AppCompatDelegate.MODE_NIGHT_YES,
+            AppTheme.MODE_OLED,
+            AppTheme.MODE_SYSTEM_OLED,
+        )
+        val labels = arrayOf(
+            getString(R.string.theme_system),
+            getString(R.string.theme_light),
+            getString(R.string.theme_dark),
+            getString(R.string.theme_oled),
+            getString(R.string.theme_system_oled),
+        )
+        choiceRow(
+            getString(R.string.action_theme), labels,
+            get = { modes.indexOf(Prefs.themeMode(this)).coerceAtLeast(0) },
+            set = { Prefs.setThemeMode(this, modes[it]) },
+        )
+    }
+
+    /** Dim and disable every row whose parent switch is off, and show it why. */
     private fun applyEnabled() {
-        val toolbarVisible = !Prefs.hideTitleBarPortrait(this)
-        toolbarAtBottomRow.alpha = if (toolbarVisible) 1f else 0.4f
-        setEnabledDeep(toolbarAtBottomRow, toolbarVisible)
-        val countsEnabled = Prefs.folderCounts(this)
-        folderCountsLocalOnlyRow.alpha = if (countsEnabled) 1f else 0.4f
-        setEnabledDeep(folderCountsLocalOnlyRow, countsEnabled)
-        val permissionsEnabled = Prefs.unixPermissions(this)
-        unixPermissionsOctalRow.alpha = if (permissionsEnabled) 1f else 0.4f
-        setEnabledDeep(unixPermissionsOctalRow, permissionsEnabled)
-        val on = Prefs.thumbs(this)
-        thumbRows.forEach { row ->
-            row.alpha = if (on) 1f else 0.4f
-            setEnabledDeep(row, on)
+        deps.forEach { dep ->
+            val on = dep.parent()
+            dep.row.alpha = if (on) 1f else 0.4f
+            setEnabledDeep(dep.row, on)
+            dep.tag.visibility = if (on) View.GONE else View.VISIBLE
         }
     }
 
@@ -639,15 +662,62 @@ class SettingsActivity : TwigActivity() {
 
     // ---- Row construction ----
 
+    /** A group header plus the rounded card that [addRow] fills; groups are separated by air. */
     private fun section(title: String) {
         list.addView(
             TextView(this).apply {
                 text = title
-                textSize = 13f
-                setTextColor(ContextCompat.getColor(this@SettingsActivity, R.color.accent))
-                setPadding((8 * dp).toInt(), (18 * dp).toInt(), (8 * dp).toInt(), (4 * dp).toInt())
+                textSize = 12f
+                setTextColor(ContextCompat.getColor(this@SettingsActivity, R.color.text_secondary))
+                setPadding((12 * dp).toInt(), (20 * dp).toInt(), (12 * dp).toInt(), (6 * dp).toInt())
             },
         )
+        group = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ContextCompat.getDrawable(this@SettingsActivity, R.drawable.bg_settings_card)
+            clipToOutline = true
+            setPadding(0, (4 * dp).toInt(), 0, (4 * dp).toInt())
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        }
+        list.addView(group)
+    }
+
+    /** A smaller heading *inside* the current card (the media group's three parts). */
+    private fun subsection(title: String) {
+        group.addView(
+            TextView(this).apply {
+                text = title
+                textSize = 11f
+                setTextColor(ContextCompat.getColor(this@SettingsActivity, R.color.text_secondary))
+                setPadding((16 * dp).toInt(), (12 * dp).toInt(), (16 * dp).toInt(), (2 * dp).toInt())
+            },
+        )
+    }
+
+    /**
+     * Rows that only make sense with a parent switch on: indent them, dim them while the
+     * parent is off, and put a plain "off" tag in the row (a value that is only greyed out
+     * reads as an ordinary unselected setting).
+     */
+    private fun dependent(row: View, parent: () -> Boolean) {
+        row.setPaddingRelative(
+            row.paddingStart + (18 * dp).toInt(), row.paddingTop, row.paddingEnd, row.paddingBottom,
+        )
+        val tag = TextView(this).apply {
+            text = getString(R.string.settings_dependent_off)
+            textSize = 11f
+            setTextColor(ContextCompat.getColor(this@SettingsActivity, R.color.text_secondary))
+        }
+        if (row is ViewGroup) {
+            // Before the switch (the row's last child), so it reads "title … off [switch]".
+            val index = (row.childCount - 1).coerceAtLeast(1)
+            row.addView(tag, index, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { marginEnd = (6 * dp).toInt() })
+        }
+        deps += Dep(row, tag, parent)
     }
 
     private fun addRow(
@@ -660,6 +730,10 @@ class SettingsActivity : TwigActivity() {
         val subView = TextView(this).apply {
             textSize = 12f
             setTextColor(ContextCompat.getColor(this@SettingsActivity, R.color.text_secondary))
+            // One line only: long descriptions used to push the title out of the row. The
+            // dialog behind a row is where the full explanation lives.
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
             if (subtitle == null) visibility = View.GONE else text = subtitle
         }
         val row = LinearLayout(this).apply {
@@ -697,7 +771,16 @@ class SettingsActivity : TwigActivity() {
             }
             onClick?.let { cb -> setOnClickListener { cb() } }
         }
-        list.addView(row)
+        // A hairline between rows inside a card, inset to align with the text.
+        if (group.childCount > 0) {
+            group.addView(View(this).apply {
+                setBackgroundColor(ContextCompat.getColor(this@SettingsActivity, R.color.palette_divider))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, (1 * dp).toInt().coerceAtLeast(1),
+                ).apply { marginStart = (16 * dp).toInt() }
+            })
+        }
+        group.addView(row)
         return row to subView
     }
 
@@ -706,12 +789,14 @@ class SettingsActivity : TwigActivity() {
         subtitle: String?,
         get: () -> Boolean,
         set: (Boolean) -> Unit,
+        parent: (() -> Boolean)? = null,
     ): View {
         val sw = SwitchCompat(this).apply {
             isChecked = get()
             setOnCheckedChangeListener { _, v -> set(v) }
         }
         val (row, _) = addRow(title, subtitle, sw) { if (sw.isEnabled) sw.toggle() }
+        if (parent != null) dependent(row, parent)
         return row
     }
 
@@ -884,10 +969,16 @@ class SettingsActivity : TwigActivity() {
      */
     private fun showAbout() = AboutDialog.show(this)
 
-    private fun actionRow(title: String, subtitle: String, onClick: (TextView) -> Unit): View {
+    private fun actionRow(
+        title: String,
+        subtitle: String,
+        parent: (() -> Boolean)? = null,
+        onClick: (TextView) -> Unit,
+    ): View {
         lateinit var subRef: TextView
         val (row, sub) = addRow(title, subtitle) { onClick(subRef) }
         subRef = sub
+        if (parent != null) dependent(row, parent)
         return row
     }
 }

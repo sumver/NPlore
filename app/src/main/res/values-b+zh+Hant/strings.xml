@@ -519,6 +519,14 @@
     <string name="settings_sniff_types_desc">讀取無副檔名檔案的前 4 KB 來決定圖示、開啟方式和縮圖。每個這樣的檔案多一次小讀取,網路檔案也一樣</string>
     <string name="settings_bold_folders">資料夾名稱加粗</string>
     <string name="settings_bold_folders_desc">只有資料夾名稱會加粗，檔名維持不變。</string>
+    <string name="settings_section_appearance">外觀</string>
+    <string name="settings_section_layout">版面配置</string>
+    <string name="settings_section_list">清單內容</string>
+    <string name="settings_section_grid_thumbs">網格與縮圖</string>
+    <string name="settings_section_actions">操作與回饋</string>
+    <string name="settings_section_media">媒體</string>
+    <string name="settings_section_advanced">安全性與進階</string>
+    <string name="settings_dependent_off">已關閉</string>
     <string name="settings_row_divider">分割線</string>
     <string name="settings_row_divider_desc">列表相鄰兩行之間畫一條淡線</string>
     <string name="settings_section_grid">網格檢視</string>

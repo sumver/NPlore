@@ -533,6 +533,14 @@
     <string name="settings_sniff_types_desc">读取无扩展名文件的前 4 KB 来决定图标、打开方式和缩略图。每个这样的文件多一次小读取,网络文件也一样</string>
     <string name="settings_bold_folders">文件夹名称加粗</string>
     <string name="settings_bold_folders_desc">仅目录名称加粗，文件名保持原样。</string>
+    <string name="settings_section_appearance">外观</string>
+    <string name="settings_section_layout">布局</string>
+    <string name="settings_section_list">列表内容</string>
+    <string name="settings_section_grid_thumbs">网格与缩略图</string>
+    <string name="settings_section_actions">操作与反馈</string>
+    <string name="settings_section_media">媒体</string>
+    <string name="settings_section_advanced">安全与高级</string>
+    <string name="settings_dependent_off">已关闭</string>
     <string name="settings_row_divider">分割线</string>
     <string name="settings_row_divider_desc">列表相邻两行之间画一条淡线</string>
     <string name="settings_section_grid">网格视图</string>

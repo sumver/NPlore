@@ -517,6 +517,14 @@
     <string name="settings_sniff_types_desc">拡張子のないファイルの先頭4 KBを読み、アイコン・ビューアー・サムネイルを選びます。ネットワークでも各ファイルに小さな読み取りが発生します</string>
     <string name="settings_bold_folders">フォルダー名を太字にする</string>
     <string name="settings_bold_folders_desc">太字になるのはフォルダー名だけで、ファイル名は変わりません。</string>
+    <string name="settings_section_appearance">外観</string>
+    <string name="settings_section_layout">レイアウト</string>
+    <string name="settings_section_list">リストの内容</string>
+    <string name="settings_section_grid_thumbs">グリッドとサムネイル</string>
+    <string name="settings_section_actions">操作とフィードバック</string>
+    <string name="settings_section_media">メディア</string>
+    <string name="settings_section_advanced">セキュリティと詳細</string>
+    <string name="settings_dependent_off">オフ</string>
     <string name="settings_row_divider">区切り線</string>
     <string name="settings_row_divider_desc">リストの行間に薄い線を表示</string>
     <string name="settings_section_grid">グリッド表示</string>

@@ -517,6 +517,14 @@
     <string name="settings_sniff_types_desc">Legge i primi 4 KB per icona, visualizzatore e miniatura. Una piccola lettura per file, anche in rete</string>
     <string name="settings_bold_folders">Nomi delle cartelle in grassetto</string>
     <string name="settings_bold_folders_desc">Solo le cartelle sono in grassetto; i nomi dei file restano invariati.</string>
+    <string name="settings_section_appearance">Aspetto</string>
+    <string name="settings_section_layout">Layout</string>
+    <string name="settings_section_list">Contenuto elenco</string>
+    <string name="settings_section_grid_thumbs">Griglia e miniature</string>
+    <string name="settings_section_actions">Azioni e feedback</string>
+    <string name="settings_section_media">Media</string>
+    <string name="settings_section_advanced">Sicurezza e avanzate</string>
+    <string name="settings_dependent_off">Disattivato</string>
     <string name="settings_row_divider">Separatori</string>
     <string name="settings_row_divider_desc">Linea tenue tra le righe</string>
     <string name="settings_section_grid">Vista griglia</string>

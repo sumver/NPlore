@@ -517,6 +517,14 @@
     <string name="settings_sniff_types_desc">Lê os primeiros 4 KB para escolher ícone, visualizador e miniatura. Uma pequena leitura por arquivo, inclusive na rede</string>
     <string name="settings_bold_folders">Nomes de pastas em negrito</string>
     <string name="settings_bold_folders_desc">Apenas as pastas ficam em negrito; os nomes de arquivos não mudam.</string>
+    <string name="settings_section_appearance">Aparência</string>
+    <string name="settings_section_layout">Layout</string>
+    <string name="settings_section_list">Conteúdo da lista</string>
+    <string name="settings_section_grid_thumbs">Grade e miniaturas</string>
+    <string name="settings_section_actions">Ações e feedback</string>
+    <string name="settings_section_media">Mídia</string>
+    <string name="settings_section_advanced">Segurança e avançado</string>
+    <string name="settings_dependent_off">Desativado</string>
     <string name="settings_row_divider">Divisórias</string>
     <string name="settings_row_divider_desc">Linha discreta entre as linhas</string>
     <string name="settings_section_grid">Visualização em grade</string>

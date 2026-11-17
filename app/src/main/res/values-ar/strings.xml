@@ -517,6 +517,14 @@
     <string name="settings_sniff_types_desc">يقرأ أول 4 KB لاختيار الأيقونة والعارض والمصغرة. قراءة صغيرة لكل ملف بلا امتداد، حتى عبر الشبكة</string>
     <string name="settings_bold_folders">أسماء المجلدات عريضة</string>
     <string name="settings_bold_folders_desc">تُعرض أسماء المجلدات فقط بالخط العريض، وتظل أسماء الملفات كما هي.</string>
+    <string name="settings_section_appearance">المظهر</string>
+    <string name="settings_section_layout">التخطيط</string>
+    <string name="settings_section_list">محتوى القائمة</string>
+    <string name="settings_section_grid_thumbs">الشبكة والمصغرات</string>
+    <string name="settings_section_actions">الإجراءات والتنبيهات</string>
+    <string name="settings_section_media">الوسائط</string>
+    <string name="settings_section_advanced">الأمان والإعدادات المتقدمة</string>
+    <string name="settings_dependent_off">متوقف</string>
     <string name="settings_row_divider">الفواصل</string>
     <string name="settings_row_divider_desc">خط خفيف بين صفوف القائمة</string>
     <string name="settings_section_grid">عرض الشبكة</string>

@@ -517,6 +517,14 @@
     <string name="settings_sniff_types_desc">आइकन, व्यूअर और थंबनेल चुनने के लिए पहले 4 KB पढ़ता है। हर ऐसी फ़ाइल पर थोड़ा पढ़ना होगा, नेटवर्क पर भी</string>
     <string name="settings_bold_folders">फ़ोल्डर नाम बोल्ड</string>
     <string name="settings_bold_folders_desc">केवल फ़ोल्डर नाम बोल्ड होते हैं; फ़ाइल नाम सामान्य रहते हैं।</string>
+    <string name="settings_section_appearance">रूप-रंग</string>
+    <string name="settings_section_layout">लेआउट</string>
+    <string name="settings_section_list">सूची सामग्री</string>
+    <string name="settings_section_grid_thumbs">ग्रिड और थंबनेल</string>
+    <string name="settings_section_actions">क्रियाएँ और फ़ीडबैक</string>
+    <string name="settings_section_media">मीडिया</string>
+    <string name="settings_section_advanced">सुरक्षा और उन्नत</string>
+    <string name="settings_dependent_off">बंद</string>
     <string name="settings_row_divider">विभाजक</string>
     <string name="settings_row_divider_desc">सूची की पंक्तियों के बीच हल्की रेखा</string>
     <string name="settings_section_grid">ग्रिड दृश्य</string>

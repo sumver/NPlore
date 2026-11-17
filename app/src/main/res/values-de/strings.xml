@@ -517,6 +517,14 @@
     <string name="settings_sniff_types_desc">Liest die ersten 4 KB für Symbol, Viewer und Vorschau. Ein kleiner Lesezugriff pro Datei, auch im Netzwerk</string>
     <string name="settings_bold_folders">Fettgedruckte Ordnernamen</string>
     <string name="settings_bold_folders_desc">Nur Ordnernamen werden fett gedruckt, Dateinamen bleiben unverändert.</string>
+    <string name="settings_section_appearance">Darstellung</string>
+    <string name="settings_section_layout">Layout</string>
+    <string name="settings_section_list">Listeninhalt</string>
+    <string name="settings_section_grid_thumbs">Raster &amp; Vorschaubilder</string>
+    <string name="settings_section_actions">Aktionen &amp; Rückmeldung</string>
+    <string name="settings_section_media">Medien</string>
+    <string name="settings_section_advanced">Sicherheit &amp; Erweitert</string>
+    <string name="settings_dependent_off">Aus</string>
     <string name="settings_row_divider">Trennlinien</string>
     <string name="settings_row_divider_desc">Dezente Linie zwischen Listenzeilen</string>
     <string name="settings_section_grid">Rasteransicht</string>

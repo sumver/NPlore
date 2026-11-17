@@ -552,6 +552,14 @@
     <string name="settings_sniff_types_desc">Reads the first 4 KB of each file with no extension to pick its icon, viewer and thumbnail. Costs one small read per such file, over the network too</string>
     <string name="settings_bold_folders">Bold folder names</string>
     <string name="settings_bold_folders_desc">Only directory names are bold; file names stay unchanged.</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_layout">Layout</string>
+    <string name="settings_section_list">List contents</string>
+    <string name="settings_section_grid_thumbs">Grid &amp; thumbnails</string>
+    <string name="settings_section_actions">Actions &amp; feedback</string>
+    <string name="settings_section_media">Media</string>
+    <string name="settings_section_advanced">Security &amp; advanced</string>
+    <string name="settings_dependent_off">Off</string>
     <string name="settings_row_divider">Dividers</string>
     <string name="settings_row_divider_desc">Draw a faint line between list rows</string>
     <string name="settings_section_grid">Grid view</string>

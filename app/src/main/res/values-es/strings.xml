@@ -517,6 +517,14 @@
     <string name="settings_sniff_types_desc">Lee los primeros 4 KB para elegir icono, visor y miniatura. Una lectura pequeña por archivo, también en red</string>
     <string name="settings_bold_folders">Nombres de carpetas en negrita</string>
     <string name="settings_bold_folders_desc">Solo los nombres de carpetas van en negrita; los de archivos no cambian.</string>
+    <string name="settings_section_appearance">Apariencia</string>
+    <string name="settings_section_layout">Diseño</string>
+    <string name="settings_section_list">Contenido de la lista</string>
+    <string name="settings_section_grid_thumbs">Cuadrícula y miniaturas</string>
+    <string name="settings_section_actions">Acciones y avisos</string>
+    <string name="settings_section_media">Multimedia</string>
+    <string name="settings_section_advanced">Seguridad y avanzado</string>
+    <string name="settings_dependent_off">Desactivado</string>
     <string name="settings_row_divider">Separadores</string>
     <string name="settings_row_divider_desc">Línea tenue entre filas</string>
     <string name="settings_section_grid">Vista de cuadrícula</string>

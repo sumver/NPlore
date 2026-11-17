@@ -517,6 +517,14 @@
     <string name="settings_sniff_types_desc">Lit les premiers 4 Ko pour choisir icône, lecteur et miniature. Une petite lecture par fichier, même sur le réseau</string>
     <string name="settings_bold_folders">Noms de dossiers en gras</string>
     <string name="settings_bold_folders_desc">Seuls les noms de dossiers sont en gras ; les noms de fichiers restent inchangés.</string>
+    <string name="settings_section_appearance">Apparence</string>
+    <string name="settings_section_layout">Disposition</string>
+    <string name="settings_section_list">Contenu de la liste</string>
+    <string name="settings_section_grid_thumbs">Grille et miniatures</string>
+    <string name="settings_section_actions">Actions et retours</string>
+    <string name="settings_section_media">Médias</string>
+    <string name="settings_section_advanced">Sécurité et avancé</string>
+    <string name="settings_dependent_off">Désactivé</string>
     <string name="settings_row_divider">Séparateurs</string>
     <string name="settings_row_divider_desc">Ligne discrète entre les lignes</string>
     <string name="settings_section_grid">Vue en grille</string>

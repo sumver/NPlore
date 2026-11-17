@@ -517,6 +517,14 @@
     <string name="settings_sniff_types_desc">Baca 4 KB pertama untuk ikon, penampil dan thumbnail. Satu pembacaan kecil per file, termasuk di jaringan</string>
     <string name="settings_bold_folders">Nama folder tebal</string>
     <string name="settings_bold_folders_desc">Hanya nama folder yang ditebalkan; nama file tetap biasa.</string>
+    <string name="settings_section_appearance">Tampilan</string>
+    <string name="settings_section_layout">Tata letak</string>
+    <string name="settings_section_list">Isi daftar</string>
+    <string name="settings_section_grid_thumbs">Kisi &amp; thumbnail</string>
+    <string name="settings_section_actions">Tindakan &amp; umpan balik</string>
+    <string name="settings_section_media">Media</string>
+    <string name="settings_section_advanced">Keamanan &amp; lanjutan</string>
+    <string name="settings_dependent_off">Nonaktif</string>
     <string name="settings_row_divider">Pemisah</string>
     <string name="settings_row_divider_desc">Garis tipis di antara baris</string>
     <string name="settings_section_grid">Tampilan kisi</string>
