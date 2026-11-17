@@ -23,19 +23,32 @@ fun sizeStripIcons(root: View, ctx: Context) {
 }
 
 /**
- * Draw the labels under the icons in bold.
+ * Draw the labels under the icons in **heavy** weight.
  *
  * Only the **dual-pane middle strip** does this by default: it is the seam between the two
- * panes, and its 9sp labels read better with some weight. The single-pane strips keep the
- * normal weight, so they stay as light as the file rows beside them.
+ * panes, and its 9sp labels read better with some weight. Plain [Typeface.BOLD] is not enough
+ * at that size — the Chinese glyphs fall back to a font whose "bold" is barely heavier — so
+ * this uses the black family (weight 900, where the device's font stack has it), synthesised
+ * bold on top of it, and one extra sp. The single-pane strips keep the normal weight, so they
+ * stay as light as the file rows beside them.
  */
 fun ActionStripBinding.boldStripLabels() = boldStripLabels(root)
 
 fun boldStripLabels(root: View) {
-    when (root) {
-        is TextView -> root.setTypeface(null, Typeface.BOLD)
-        is ViewGroup -> for (i in 0 until root.childCount) boldStripLabels(root.getChildAt(i))
+    val black = Typeface.create("sans-serif-black", Typeface.BOLD)
+    fun walk(v: View) {
+        when (v) {
+            is TextView -> {
+                v.typeface = black
+                // A device whose CJK fallback has no black face still gets a visibly heavier
+                // stroke: fake bold is applied by the paint, on top of whatever face loaded.
+                v.paint.isFakeBoldText = true
+                v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 10f)
+            }
+            is ViewGroup -> for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
     }
+    walk(root)
 }
 
 private fun resizeIcons(v: View, px: Int) {

@@ -49,6 +49,13 @@ class ActionStripBoldTest {
         val sideLabels = labels(side.root)
         assertTrue("the strip should have labels", midLabels.size > 3)
         assertTrue("every label under the icons is bold", midLabels.all { it.isBoldLabel() })
+        // A real bold face is not enough at 9sp on CJK fallback fonts, so the strip also bumps
+        // the size by one sp. (The synthesised bold flag is a Paint native call that Robolectric
+        // cannot read back, so it is not asserted here.)
+        val scaled = app.resources.displayMetrics.scaledDensity
+        assertTrue("labels are one sp larger", midLabels.all { Math.abs(it.textSize - 10f * scaled) < 0.6f })
         assertTrue("an untouched strip keeps normal weight", sideLabels.none { it.isBoldLabel() })
+        val untouched = sideLabels.first()
+        assertTrue("and keeps the original 9sp", Math.abs(untouched.textSize - 9f * scaled) < 0.6f)
     }
 }
