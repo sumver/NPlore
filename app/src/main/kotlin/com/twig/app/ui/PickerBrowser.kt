@@ -30,7 +30,7 @@ internal class PickerBrowser(
     init {
         for (strip in listOf(browser.stripLeft, browser.stripMid, browser.stripRight)) {
             strip.sizeIconsLikeRows(activity)
-            strip.boldStripLabels()
+            strip.styleStripLabels()
             // The strip sits between the panes, so swiping it switches them like the list does.
             strip.root.onHorizontalSwipe = { dx -> onStripSwipe(dx) }
             strip.asCompress.visibility = View.GONE

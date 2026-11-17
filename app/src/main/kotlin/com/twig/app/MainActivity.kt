@@ -38,7 +38,7 @@ import com.twig.app.ui.ShareDialogs
 import com.twig.app.ui.TermManager
 import com.twig.app.ui.TerminalActivity
 import com.twig.app.ui.sizeIconsLikeRows
-import com.twig.app.ui.boldStripLabels
+import com.twig.app.ui.styleStripLabels
 import com.twig.core.FsRegistry
 import com.twig.core.XFile
 import com.twig.core.isWritableDir
@@ -536,7 +536,7 @@ class MainActivity : TwigActivity(), PaneFragment.Host {
         s.sizeIconsLikeRows(this)
         // Every strip (the dual-pane middle one and the single-pane edge one) draws its labels
         // heavy; the same screen switches between them on rotation, so they must match.
-        s.boldStripLabels()
+        s.styleStripLabels()
         // The strip is part of the pane-switch gesture area: it sits between the two panes.
         s.root.onHorizontalSwipe = { dx -> onStripSwipe(dx) }
         s.asExit.setOnClickListener { confirmExit() }

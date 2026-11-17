@@ -23,15 +23,16 @@ fun sizeStripIcons(root: View, ctx: Context) {
 }
 
 /**
- * Draw the labels under the icons in **bold** (the normal bold face, nothing heavier).
+ * Style the labels under the icons: **bold**, and **2sp larger** than the layout's 9sp.
  *
  * Applied to **every action strip** (the dual-pane middle one and the single-pane edge one):
- * the same screen switches between them on rotation, so they must look alike. Font size is
- * unchanged, and no stroke or synthesised weight is added — this is the plain bold weight.
+ * the same screen switches between them on rotation, so they must look alike. The size is
+ * measured from the label's own current size, so a style change stays one place; no stroke or
+ * synthesised weight is added.
  */
-fun ActionStripBinding.boldStripLabels() = boldStripLabels(root)
+fun ActionStripBinding.styleStripLabels() = styleStripLabels(root)
 
-fun boldStripLabels(root: View) {
+fun styleStripLabels(root: View) {
     fun walk(v: View) {
         when (v) {
             is TextView -> {
@@ -40,6 +41,12 @@ fun boldStripLabels(root: View) {
                 // Reset in case a previous pass left the outline style behind.
                 v.paint.style = android.graphics.Paint.Style.FILL
                 v.paint.strokeWidth = 0f
+                // "Two sizes bigger" in sp, converted with the same scaled density the style
+                // uses, so the system font scale still applies.
+                v.setTextSize(
+                    android.util.TypedValue.COMPLEX_UNIT_PX,
+                    v.textSize + 2f * v.resources.displayMetrics.scaledDensity,
+                )
             }
             is ViewGroup -> for (i in 0 until v.childCount) walk(v.getChildAt(i))
         }

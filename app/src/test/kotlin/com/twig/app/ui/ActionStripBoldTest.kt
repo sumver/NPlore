@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config
 
 /**
  * Every action strip (dual-pane middle and single-pane edge) draws its labels bold:
- * `boldStripLabels` is what `MainActivity.wireStrip` and `PickerBrowser` apply, and the same
+ * `styleStripLabels` is what `MainActivity.wireStrip` and `PickerBrowser` apply, and the same
  * screen switches between the strips on rotation, so both must look alike.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -41,16 +41,16 @@ class ActionStripBoldTest {
     private fun TextView.isBoldLabel() = ((typeface?.style ?: Typeface.NORMAL) and Typeface.BOLD) != 0
 
     @Test
-    fun `every strip label is bold and keeps the designed size`() {
+    fun `every strip label is bold and two sizes larger`() {
         val strips = listOf(inflate(), inflate())
-        strips.forEach { it.boldStripLabels() }
+        strips.forEach { it.styleStripLabels() }
         val scaled = app.resources.displayMetrics.scaledDensity
         for (strip in strips) {
             val labels = labels(strip.root)
             assertTrue("the strip should have labels", labels.size > 3)
             assertTrue("every label under the icons is bold", labels.all { it.isBoldLabel() })
-            // Font size is untouched (9sp): the weight is the normal bold face, no size bump.
-            assertTrue("labels keep the 9sp size", labels.all { Math.abs(it.textSize - 9f * scaled) < 0.6f })
+            // The style's 9sp plus the two sizes this adds.
+            assertTrue("labels are 11sp", labels.all { Math.abs(it.textSize - 11f * scaled) < 0.6f })
         }
     }
 }
