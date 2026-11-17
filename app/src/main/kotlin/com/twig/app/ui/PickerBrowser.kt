@@ -56,6 +56,8 @@ internal class PickerBrowser(
         }
         PaneSwitch.add(toolbar.menu, toolbar, MENU_SWITCH, activeIndex,
             onSwitch = { switchPane(1 - activeIndex, animate = true) })
+        // Same rule as the main screen: the dual-pane middle strip's labels are bold.
+        browser.stripMid.boldStripLabels()
     }
 
     fun paneAt(index: Int): PaneFragment? =

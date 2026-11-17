@@ -38,6 +38,7 @@ import com.twig.app.ui.ShareDialogs
 import com.twig.app.ui.TermManager
 import com.twig.app.ui.TerminalActivity
 import com.twig.app.ui.sizeIconsLikeRows
+import com.twig.app.ui.boldStripLabels
 import com.twig.core.FsRegistry
 import com.twig.core.XFile
 import com.twig.core.isWritableDir
@@ -278,6 +279,8 @@ class MainActivity : TwigActivity(), PaneFragment.Host {
         wireStrip(b.browser.stripLeft)
         wireStrip(b.browser.stripMid)
         wireStrip(b.browser.stripRight)
+        // The dual-pane middle strip's labels are bold by default; single-pane strips stay normal.
+        b.browser.stripMid.boldStripLabels()
         syncShareIcon()
         installClipboardBar()
         b.btnCopyDestinationCancel.setOnClickListener { finishDestination(cancelled = true) }
