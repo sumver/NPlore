@@ -279,8 +279,6 @@ class MainActivity : TwigActivity(), PaneFragment.Host {
         wireStrip(b.browser.stripLeft)
         wireStrip(b.browser.stripMid)
         wireStrip(b.browser.stripRight)
-        // The dual-pane middle strip's labels are bold by default; single-pane strips stay normal.
-        b.browser.stripMid.boldStripLabels()
         syncShareIcon()
         installClipboardBar()
         b.btnCopyDestinationCancel.setOnClickListener { finishDestination(cancelled = true) }
@@ -536,6 +534,9 @@ class MainActivity : TwigActivity(), PaneFragment.Host {
 
     private fun wireStrip(s: ActionStripBinding) {
         s.sizeIconsLikeRows(this)
+        // Every strip (the dual-pane middle one and the single-pane edge one) draws its labels
+        // heavy; the same screen switches between them on rotation, so they must match.
+        s.boldStripLabels()
         // The strip is part of the pane-switch gesture area: it sits between the two panes.
         s.root.onHorizontalSwipe = { dx -> onStripSwipe(dx) }
         s.asExit.setOnClickListener { confirmExit() }

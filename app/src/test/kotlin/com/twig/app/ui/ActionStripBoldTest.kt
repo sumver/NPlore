@@ -17,9 +17,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The dual-pane **middle** strip draws its labels bold by default — it is the seam between
- * the two panes. `boldStripLabels` is what `MainActivity` and `PickerBrowser` apply to
- * `strip_mid`; the single-pane strips are left untouched.
+ * Every action strip (dual-pane middle and single-pane edge) draws its labels heavy:
+ * `boldStripLabels` is what `MainActivity.wireStrip` and `PickerBrowser` apply, and the same
+ * screen switches between the strips on rotation, so both must look alike.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -41,21 +41,17 @@ class ActionStripBoldTest {
     private fun TextView.isBoldLabel() = ((typeface?.style ?: Typeface.NORMAL) and Typeface.BOLD) != 0
 
     @Test
-    fun `middle strip labels become bold and the others stay normal`() {
-        val mid = inflate()
-        val side = inflate()
-        mid.boldStripLabels()
-        val midLabels = labels(mid.root)
-        val sideLabels = labels(side.root)
-        assertTrue("the strip should have labels", midLabels.size > 3)
-        assertTrue("every label under the icons is bold", midLabels.all { it.isBoldLabel() })
-        // A real bold face is not enough at 9sp on CJK fallback fonts, so the strip also bumps
-        // the size by one sp. (The synthesised bold flag is a Paint native call that Robolectric
-        // cannot read back, so it is not asserted here.)
+    fun `every strip label is heavy and keeps the designed size`() {
+        val strips = listOf(inflate(), inflate())
+        strips.forEach { it.boldStripLabels() }
         val scaled = app.resources.displayMetrics.scaledDensity
-        assertTrue("labels are one sp larger", midLabels.all { Math.abs(it.textSize - 10f * scaled) < 0.6f })
-        assertTrue("an untouched strip keeps normal weight", sideLabels.none { it.isBoldLabel() })
-        val untouched = sideLabels.first()
-        assertTrue("and keeps the original 9sp", Math.abs(untouched.textSize - 9f * scaled) < 0.6f)
+        for (strip in strips) {
+            val labels = labels(strip.root)
+            assertTrue("the strip should have labels", labels.size > 3)
+            assertTrue("every label under the icons is bold", labels.all { it.isBoldLabel() })
+            // Font size is untouched (9sp): the weight comes from the black face plus the
+            // stroked outline, never from a size bump.
+            assertTrue("labels keep the 9sp size", labels.all { Math.abs(it.textSize - 9f * scaled) < 0.6f })
+        }
     }
 }

@@ -30,6 +30,7 @@ internal class PickerBrowser(
     init {
         for (strip in listOf(browser.stripLeft, browser.stripMid, browser.stripRight)) {
             strip.sizeIconsLikeRows(activity)
+            strip.boldStripLabels()
             // The strip sits between the panes, so swiping it switches them like the list does.
             strip.root.onHorizontalSwipe = { dx -> onStripSwipe(dx) }
             strip.asCompress.visibility = View.GONE
@@ -56,8 +57,6 @@ internal class PickerBrowser(
         }
         PaneSwitch.add(toolbar.menu, toolbar, MENU_SWITCH, activeIndex,
             onSwitch = { switchPane(1 - activeIndex, animate = true) })
-        // Same rule as the main screen: the dual-pane middle strip's labels are bold.
-        browser.stripMid.boldStripLabels()
     }
 
     fun paneAt(index: Int): PaneFragment? =
