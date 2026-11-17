@@ -539,6 +539,10 @@
     <string name="settings_grid_names">Afficher les noms en grille</string>
     <string name="settings_grid_names_desc">Désactivé : miniature seule ; appui long pour voir le nom</string>
     <string name="settings_section_slideshow">Diaporama</string>
+    <string name="slideshow_shuffle_on">Lecture aléatoire activée</string>
+    <string name="slideshow_shuffle_off">Lecture aléatoire désactivée</string>
+    <string name="slideshow_manual_input">Saisie manuelle</string>
+    <string name="slideshow_seconds">s</string>
     <string name="settings_slideshow_interval">Intervalle</string>
     <string name="settings_slideshow_interval_n">%1$s s</string>
     <string name="settings_slideshow_shuffle">Aléatoire par défaut</string>

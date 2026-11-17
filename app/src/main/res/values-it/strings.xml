@@ -539,6 +539,10 @@
     <string name="settings_grid_names">Mostra nomi nella griglia</string>
     <string name="settings_grid_names_desc">Disattivato: solo miniatura; tieni premuto per vedere il nome</string>
     <string name="settings_section_slideshow">Presentazione</string>
+    <string name="slideshow_shuffle_on">Casuale attivato</string>
+    <string name="slideshow_shuffle_off">Casuale disattivato</string>
+    <string name="slideshow_manual_input">Immissione manuale</string>
+    <string name="slideshow_seconds">s</string>
     <string name="settings_slideshow_interval">Intervallo</string>
     <string name="settings_slideshow_interval_n">%1$s s</string>
     <string name="settings_slideshow_shuffle">Casuale per impostazione predefinita</string>

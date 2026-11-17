@@ -574,6 +574,10 @@
     <string name="settings_grid_names">Show filenames in grid</string>
     <string name="settings_grid_names_desc">When off, cells show only the thumbnail; long-press to see the filename</string>
     <string name="settings_section_slideshow">Slideshow</string>
+    <string name="slideshow_shuffle_on">Shuffle on</string>
+    <string name="slideshow_shuffle_off">Shuffle off</string>
+    <string name="slideshow_manual_input">Manual input</string>
+    <string name="slideshow_seconds">s</string>
     <string name="settings_slideshow_interval">Interval</string>
     <string name="settings_slideshow_interval_n">%1$s s</string>
     <string name="settings_slideshow_shuffle">Shuffle by default</string>

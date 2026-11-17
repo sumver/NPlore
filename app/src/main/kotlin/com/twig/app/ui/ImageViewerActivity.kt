@@ -20,9 +20,15 @@ import android.util.LruCache
 import android.view.MenuItem
 import android.view.View
 import android.view.WindowManager
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.SeekBar
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.widget.SwitchCompat
 import com.twig.app.TwigActivity
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -451,6 +457,14 @@ class ImageViewerActivity : TwigActivity() {
         if (shuffle) { order.shuffle(); order.remove(cur); order.add(0, cur) }
         pos = order.indexOf(cur).coerceAtLeast(0)
         b.btnShuffle.alpha = if (shuffle) 1f else 0.5f
+        // The button is the only shuffle setting now: remember the choice for the next
+        // slideshow and say out loud what just happened.
+        Prefs.setSlideshowShuffle(this, shuffle)
+        Toast.makeText(
+            this,
+            if (shuffle) R.string.slideshow_shuffle_on else R.string.slideshow_shuffle_off,
+            Toast.LENGTH_SHORT,
+        ).show()
     }
 
     private fun toggleControls() {
@@ -487,29 +501,137 @@ class ImageViewerActivity : TwigActivity() {
      * The action menu for the current image. While auto-playing, opening the menu first pauses playback — otherwise
      * with the dialog open the image keeps advancing and tapping "delete" would delete a different one from the one
      * the user is looking at.
+     *
+     * The per-image actions and the **slideshow settings** share this one dialog, on purpose:
+     * interval / keep-awake / loop / scan cap are things the user thinks of while looking at
+     * pictures, not while scrolling the settings page. Shuffle has no row here — the shuffle
+     * button itself remembers its state.
      */
     private fun showActions() {
         val file = images.getOrNull(current) ?: return
         if (playing) stop()
         handler.removeCallbacks(hideControls) // don't let the floating bar auto-hide while the menu is open
-        val labels = ArrayList<String>()
-        val acts = ArrayList<() -> Unit>()
+        val content = layoutInflater.inflate(R.layout.dialog_image_menu, null)
+        val actions = content.findViewById<LinearLayout>(R.id.actions)
+        lateinit var dialog: AlertDialog
+        val density = resources.displayMetrics.density
+
+        fun action(label: String, run: () -> Unit) {
+            actions.addView(
+                TextView(this).apply {
+                    text = label
+                    textSize = 16f
+                    setTextColor(ContextCompat.getColor(this@ImageViewerActivity, R.color.text_primary))
+                    val tv = android.util.TypedValue()
+                    if (theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)) {
+                        setBackgroundResource(tv.resourceId)
+                    }
+                    setPadding((20 * density).toInt(), (13 * density).toInt(), (20 * density).toInt(), (13 * density).toInt())
+                    setOnClickListener {
+                        dialog.dismiss()
+                        run()
+                    }
+                },
+            )
+        }
+
         if (canSelect) {
             val on = picked.containsKey(file.scheme to file.path)
-            labels += getString(if (on) R.string.action_unselect else R.string.action_select)
-            acts += { togglePick(file) }
+            action(getString(if (on) R.string.action_unselect else R.string.action_select)) { togglePick(file) }
         }
-        labels += getString(R.string.action_delete)
-        acts += { confirmDelete(file) }
-        labels += getString(R.string.action_share)
-        acts += { runCatching { OpenFiles.share(this, file) } }
-        labels += getString(R.string.image_info)
-        acts += { MusicDialogs.showInfo(this, file, R.string.image_info) }
-        AlertDialog.Builder(this)
+        action(getString(R.string.action_delete)) { confirmDelete(file) }
+        action(getString(R.string.action_share)) { runCatching { OpenFiles.share(this, file) } }
+        action(getString(R.string.image_info)) { MusicDialogs.showInfo(this, file, R.string.image_info) }
+
+        // ---- slideshow settings ----
+        val intervalValue = content.findViewById<TextView>(R.id.interval_value)
+        val seek = content.findViewById<SeekBar>(R.id.interval_seek)
+        val input = content.findViewById<EditText>(R.id.interval_input)
+        val keepAwake = content.findViewById<SwitchCompat>(R.id.keep_awake)
+        val loop = content.findViewById<SwitchCompat>(R.id.loop)
+        val maxValue = content.findViewById<TextView>(R.id.max_value)
+
+        val min = Prefs.SLIDESHOW_MIN_MS
+        val step = Prefs.SLIDESHOW_STEP_MS
+        val max = Prefs.SLIDESHOW_MAX_MS
+        seek.max = ((max - min) / step).toInt()
+        var updating = false
+
+        fun intervalLabel(ms: Long): String {
+            val text = if (ms % 1000 == 0L) (ms / 1000).toString()
+            else String.format(java.util.Locale.getDefault(), "%.1f", ms / 1000f)
+            return getString(R.string.settings_slideshow_interval_n, text)
+        }
+
+        fun render(ms: Long, syncSeek: Boolean, syncInput: Boolean) {
+            updating = true
+            if (syncSeek) seek.progress = ((ms - min) / step).toInt()
+            if (syncInput) {
+                input.setText(
+                    if (ms % 1000 == 0L) (ms / 1000).toString()
+                    else String.format(java.util.Locale.getDefault(), "%.1f", ms / 1000f),
+                )
+            }
+            intervalValue.text = intervalLabel(ms)
+            updating = false
+        }
+
+        fun commit(ms: Long, syncSeek: Boolean, syncInput: Boolean) {
+            // Snap to the 0.5 s grid and clamp, then read the value back so the label, the
+            // slider and the input can never disagree with what the player will use.
+            val clamped = (((ms + step / 2) / step) * step).coerceIn(min, max)
+            Prefs.setSlideshowIntervalMs(this, clamped)
+            render(clamped, syncSeek, syncInput)
+        }
+
+        render(Prefs.slideshowIntervalMs(this), syncSeek = true, syncInput = true)
+        seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (!fromUser || updating) return
+                commit(min + progress * step, syncSeek = false, syncInput = true)
+            }
+
+            override fun onStartTrackingTouch(sb: SeekBar?) = Unit
+            override fun onStopTrackingTouch(sb: SeekBar?) = Unit
+        })
+        fun readTypedInterval() {
+            val seconds = input.text.toString().trim().replace(',', '.').toDoubleOrNull() ?: return
+            commit((seconds * 1000).toLong(), syncSeek = true, syncInput = true)
+        }
+        input.setOnEditorActionListener { _, _, _ -> readTypedInterval(); true }
+        input.setOnFocusChangeListener { _, hasFocus -> if (!hasFocus) readTypedInterval() }
+
+        keepAwake.isChecked = Prefs.slideshowKeepAwake(this)
+        keepAwake.setOnCheckedChangeListener { _, on -> Prefs.setSlideshowKeepAwake(this, on) }
+        loop.isChecked = Prefs.slideshowLoop(this)
+        loop.setOnCheckedChangeListener { _, on -> Prefs.setSlideshowLoop(this, on) }
+
+        // Same choices as the old settings row; applies to the next recursive scan.
+        val maxCounts = intArrayOf(500, 1000, 3000, 10000, 30000)
+        fun maxLabel(n: Int) = getString(R.string.settings_slideshow_max_n, n)
+        maxValue.text = maxLabel(Prefs.slideshowMaxImages(this))
+        content.findViewById<View>(R.id.max_row).setOnClickListener {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.settings_slideshow_max)
+                .setSingleChoiceItems(
+                    maxCounts.map(::maxLabel).toTypedArray(),
+                    maxCounts.indexOf(Prefs.slideshowMaxImages(this)).coerceAtLeast(0),
+                ) { d, which ->
+                    d.dismiss()
+                    Prefs.setSlideshowMaxImages(this, maxCounts[which])
+                    maxValue.text = maxLabel(maxCounts[which])
+                }
+                .setNegativeButton(R.string.dialog_cancel, null)
+                .show()
+        }
+
+        dialog = AlertDialog.Builder(this)
             .setTitle(file.name)
-            .setItems(labels.toTypedArray()) { _, which -> acts[which]() }
-            .setOnDismissListener { scheduleHide() }
-            .show()
+            .setView(content)
+            .setNegativeButton(R.string.dialog_close, null)
+            .create()
+        dialog.setOnDismissListener { scheduleHide() }
+        dialog.show()
     }
 
     /** Tick / untick the current image; result is published to [pendingResult] as it changes, picked up by the file panel when it returns to the foreground. */

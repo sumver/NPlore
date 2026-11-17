@@ -539,6 +539,10 @@
     <string name="settings_grid_names">Dateinamen im Raster anzeigen</string>
     <string name="settings_grid_names_desc">Aus: nur Vorschaubild; lange drücken für Dateinamen</string>
     <string name="settings_section_slideshow">Diashow</string>
+    <string name="slideshow_shuffle_on">Zufallswiedergabe an</string>
+    <string name="slideshow_shuffle_off">Zufallswiedergabe aus</string>
+    <string name="slideshow_manual_input">Manuelle Eingabe</string>
+    <string name="slideshow_seconds">s</string>
     <string name="settings_slideshow_interval">Intervall</string>
     <string name="settings_slideshow_interval_n">%1$s s</string>
     <string name="settings_slideshow_shuffle">Standardmäßig zufällig</string>

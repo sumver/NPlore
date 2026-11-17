@@ -539,6 +539,10 @@
     <string name="settings_grid_names">عرض أسماء الملفات في الشبكة</string>
     <string name="settings_grid_names_desc">عند تعطيله تظهر المصغرة فقط؛ اضغط مطولا لرؤية الاسم</string>
     <string name="settings_section_slideshow">عرض الشرائح</string>
+    <string name="slideshow_shuffle_on">العشوائي مفعّل</string>
+    <string name="slideshow_shuffle_off">العشوائي متوقف</string>
+    <string name="slideshow_manual_input">إدخال يدوي</string>
+    <string name="slideshow_seconds">ث</string>
     <string name="settings_slideshow_interval">الفاصل الزمني</string>
     <string name="settings_slideshow_interval_n">%1$s ثانية</string>
     <string name="settings_slideshow_shuffle">ترتيب عشوائي افتراضيا</string>

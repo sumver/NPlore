@@ -751,35 +751,36 @@ object Prefs {
 
     // ---- Slideshow ----
 
-    /**
-     * The intervals the settings page offers, in ms: quick values at the fast end, then a
-     * steady +1.5 s up to 10 s (the old 15 s / 30 s options are gone).
-     */
-    val SLIDESHOW_INTERVALS_MS = intArrayOf(1000, 1500, 2000, 3500, 5000, 6500, 8000, 9500, 10000)
+    /** Slideshow interval bounds and granularity: 0.5 s … 2 min in 0.5 s steps. */
+    const val SLIDESHOW_MIN_MS = 500L
+    const val SLIDESHOW_MAX_MS = 120_000L
+    const val SLIDESHOW_STEP_MS = 500L
 
     /**
-     * Slideshow autoplay interval (ms), default 2000. A value saved by an older build
-     * (3 s, 15 s, 30 s…) is snapped to the nearest offered interval, so the settings page
-     * and the actual playback can never disagree about what is set.
+     * Slideshow autoplay interval (ms), default 2000. Values saved by an older build (3 s,
+     * 15 s…) or typed by hand in the viewer's dialog are snapped to the nearest 0.5 s step
+     * and clamped to [SLIDESHOW_MIN_MS]…[SLIDESHOW_MAX_MS], so the slider and the actual
+     * playback can never disagree about what is set.
      */
     fun slideshowIntervalMs(ctx: Context): Long {
-        val saved = sp(ctx).getLong("slideshow_interval_ms", 2000L).toInt()
-        return SLIDESHOW_INTERVALS_MS.minByOrNull { kotlin.math.abs(it - saved) }!!.toLong()
+        val saved = sp(ctx).getLong("slideshow_interval_ms", 2000L)
+        val snapped = ((saved + SLIDESHOW_STEP_MS / 2) / SLIDESHOW_STEP_MS) * SLIDESHOW_STEP_MS
+        return snapped.coerceIn(SLIDESHOW_MIN_MS, SLIDESHOW_MAX_MS)
     }
 
     fun setSlideshowIntervalMs(ctx: Context, ms: Long) {
         sp(ctx).edit().putLong("slideshow_interval_ms", ms).apply()
     }
 
-    /** Default to shuffle when entering slideshow from a directory menu, default off (toggleable mid-playback). */
+    /** Last shuffle choice from the viewer's shuffle button, default off; remembered across sessions. */
     fun slideshowShuffle(ctx: Context): Boolean = sp(ctx).getBoolean("slideshow_shuffle", false)
 
     fun setSlideshowShuffle(ctx: Context, on: Boolean) {
         sp(ctx).edit().putBoolean("slideshow_shuffle", on).apply()
     }
 
-    /** After playing through in order, loop back to the start, default on; off = stop on the last slide. */
-    fun slideshowLoop(ctx: Context): Boolean = sp(ctx).getBoolean("slideshow_loop", true)
+    /** After playing through in order, loop back to the start, default **off**; off = stop on the last slide. */
+    fun slideshowLoop(ctx: Context): Boolean = sp(ctx).getBoolean("slideshow_loop", false)
 
     fun setSlideshowLoop(ctx: Context, on: Boolean) {
         sp(ctx).edit().putBoolean("slideshow_loop", on).apply()

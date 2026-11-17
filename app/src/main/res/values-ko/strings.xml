@@ -539,6 +539,10 @@
     <string name="settings_grid_names">격자에서 파일 이름 표시</string>
     <string name="settings_grid_names_desc">끄면 미리보기만 표시합니다. 길게 눌러 이름을 확인하세요</string>
     <string name="settings_section_slideshow">슬라이드쇼</string>
+    <string name="slideshow_shuffle_on">셔플 켜짐</string>
+    <string name="slideshow_shuffle_off">셔플 꺼짐</string>
+    <string name="slideshow_manual_input">직접 입력</string>
+    <string name="slideshow_seconds">초</string>
     <string name="settings_slideshow_interval">간격</string>
     <string name="settings_slideshow_interval_n">%1$s초</string>
     <string name="settings_slideshow_shuffle">기본으로 셔플</string>

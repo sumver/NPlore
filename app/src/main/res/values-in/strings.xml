@@ -539,6 +539,10 @@
     <string name="settings_grid_names">Tampilkan nama file di kisi</string>
     <string name="settings_grid_names_desc">Jika nonaktif, hanya thumbnail; tekan lama untuk melihat nama</string>
     <string name="settings_section_slideshow">Tayangan slide</string>
+    <string name="slideshow_shuffle_on">Acak aktif</string>
+    <string name="slideshow_shuffle_off">Acak nonaktif</string>
+    <string name="slideshow_manual_input">Input manual</string>
+    <string name="slideshow_seconds">dtk</string>
     <string name="settings_slideshow_interval">Interval</string>
     <string name="settings_slideshow_interval_n">%1$s dtk</string>
     <string name="settings_slideshow_shuffle">Acak secara bawaan</string>

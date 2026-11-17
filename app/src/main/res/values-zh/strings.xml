@@ -555,6 +555,10 @@
     <string name="settings_grid_names">网格显示文件名</string>
     <string name="settings_grid_names_desc">关闭后格子里只显示图,文件名可长按查看</string>
     <string name="settings_section_slideshow">幻灯片</string>
+    <string name="slideshow_shuffle_on">随机播放已开启</string>
+    <string name="slideshow_shuffle_off">随机播放已关闭</string>
+    <string name="slideshow_manual_input">手动输入</string>
+    <string name="slideshow_seconds">秒</string>
     <string name="settings_slideshow_interval">播放间隔</string>
     <string name="settings_slideshow_interval_n">%1$s 秒</string>
     <string name="settings_slideshow_shuffle">默认随机播放</string>

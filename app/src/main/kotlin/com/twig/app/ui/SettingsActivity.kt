@@ -422,44 +422,8 @@ class SettingsActivity : TwigActivity() {
             get = { Prefs.trashEnabled(this) }, set = { Prefs.setTrashEnabled(this, it) })
 
         section(getString(R.string.settings_section_media))
-        subsection(getString(R.string.settings_section_slideshow))
-        val intervals = Prefs.SLIDESHOW_INTERVALS_MS
-        // 1 s / 1.5 s / 2 s and then +1.5 s steps: whole seconds print without a decimal,
-        // halves use the locale's separator ("1,5 s" in German, not "1.5 s").
-        fun intervalLabel(ms: Int): String {
-            val text = if (ms % 1000 == 0) (ms / 1000).toString()
-            else String.format(java.util.Locale.getDefault(), "%.1f", ms / 1000f)
-            return getString(R.string.settings_slideshow_interval_n, text)
-        }
-        choiceRow(
-            getString(R.string.settings_slideshow_interval),
-            intervals.map(::intervalLabel).toTypedArray(),
-            get = { intervals.indexOf(Prefs.slideshowIntervalMs(this).toInt()).coerceAtLeast(0) },
-            set = { Prefs.setSlideshowIntervalMs(this, intervals[it].toLong()) },
-        )
-        switchRow(
-            getString(R.string.settings_slideshow_shuffle), getString(R.string.settings_slideshow_shuffle_desc),
-            get = { Prefs.slideshowShuffle(this) },
-            set = { Prefs.setSlideshowShuffle(this, it) },
-        )
-        switchRow(
-            getString(R.string.settings_slideshow_loop), getString(R.string.settings_slideshow_loop_desc),
-            get = { Prefs.slideshowLoop(this) },
-            set = { Prefs.setSlideshowLoop(this, it) },
-        )
-        switchRow(
-            getString(R.string.settings_slideshow_keep_awake), getString(R.string.settings_slideshow_keep_awake_desc),
-            get = { Prefs.slideshowKeepAwake(this) },
-            set = { Prefs.setSlideshowKeepAwake(this, it) },
-        )
-        val maxCounts = intArrayOf(500, 1000, 3000, 10000, 30000)
-        choiceRow(
-            getString(R.string.settings_slideshow_max),
-            maxCounts.map { getString(R.string.settings_slideshow_max_n, it) }.toTypedArray(),
-            get = { maxCounts.indexOf(Prefs.slideshowMaxImages(this)).coerceAtLeast(0) },
-            set = { Prefs.setSlideshowMaxImages(this, maxCounts[it]) },
-        )
-
+        // Slideshow settings live in the image viewer's own menu (top-right), next to
+        // select / delete / share: that is where the user is when they think of them.
         subsection(getString(R.string.settings_section_player))
         switchRow(
             getString(R.string.settings_start_videos_without_audio),

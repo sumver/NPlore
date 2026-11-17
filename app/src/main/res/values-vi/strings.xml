@@ -539,6 +539,10 @@
     <string name="settings_grid_names">Hiện tên tệp trong lưới</string>
     <string name="settings_grid_names_desc">Khi tắt, chỉ hiện ảnh thu nhỏ; nhấn giữ để xem tên</string>
     <string name="settings_section_slideshow">Trình chiếu</string>
+    <string name="slideshow_shuffle_on">Phát ngẫu nhiên đã bật</string>
+    <string name="slideshow_shuffle_off">Phát ngẫu nhiên đã tắt</string>
+    <string name="slideshow_manual_input">Nhập thủ công</string>
+    <string name="slideshow_seconds">giây</string>
     <string name="settings_slideshow_interval">Khoảng thời gian</string>
     <string name="settings_slideshow_interval_n">%1$s giây</string>
     <string name="settings_slideshow_shuffle">Ngẫu nhiên mặc định</string>

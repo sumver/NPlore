@@ -539,6 +539,10 @@
     <string name="settings_grid_names">Mostrar nomes na grade</string>
     <string name="settings_grid_names_desc">Desativado: só miniatura; pressione para ver o nome</string>
     <string name="settings_section_slideshow">Apresentação de slides</string>
+    <string name="slideshow_shuffle_on">Aleatório ativado</string>
+    <string name="slideshow_shuffle_off">Aleatório desativado</string>
+    <string name="slideshow_manual_input">Entrada manual</string>
+    <string name="slideshow_seconds">s</string>
     <string name="settings_slideshow_interval">Intervalo</string>
     <string name="settings_slideshow_interval_n">%1$s s</string>
     <string name="settings_slideshow_shuffle">Aleatório por padrão</string>
