@@ -538,6 +538,10 @@
     <string name="settings_grid_cell_large">Groß (weniger pro Zeile)</string>
     <string name="settings_grid_names">Dateinamen im Raster anzeigen</string>
     <string name="settings_grid_names_desc">Aus: nur Vorschaubild; lange drücken für Dateinamen</string>
+    <string name="viewer_settings">Betrachter-Einstellungen</string>
+    <string name="viewer_background_black">Schwarz</string>
+    <string name="viewer_background_white">Weiß</string>
+    <string name="slideshow_settings">Diashow-Einstellungen</string>
     <string name="settings_section_slideshow">Diashow</string>
     <string name="slideshow_shuffle_on">Zufallswiedergabe an</string>
     <string name="slideshow_shuffle_off">Zufallswiedergabe aus</string>

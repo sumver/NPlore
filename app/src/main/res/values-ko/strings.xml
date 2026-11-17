@@ -538,6 +538,10 @@
     <string name="settings_grid_cell_large">크게 (한 줄에 더 적게)</string>
     <string name="settings_grid_names">격자에서 파일 이름 표시</string>
     <string name="settings_grid_names_desc">끄면 미리보기만 표시합니다. 길게 눌러 이름을 확인하세요</string>
+    <string name="viewer_settings">뷰어 설정</string>
+    <string name="viewer_background_black">검정</string>
+    <string name="viewer_background_white">흰색</string>
+    <string name="slideshow_settings">슬라이드쇼 설정</string>
     <string name="settings_section_slideshow">슬라이드쇼</string>
     <string name="slideshow_shuffle_on">셔플 켜짐</string>
     <string name="slideshow_shuffle_off">셔플 꺼짐</string>

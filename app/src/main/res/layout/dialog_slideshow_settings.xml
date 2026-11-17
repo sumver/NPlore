@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The image viewer's top-right menu: the per-image actions followed, in the same dialog, by
-  the slideshow settings the user is most likely to want while looking at pictures.
-  Action rows are added to @id/actions at runtime, exactly like the old text-item menu.
+  Slideshow settings, opened from the image viewer's menu as its own dialog.
+  Reached from "Slideshow settings" only; the per-image actions stay in the menu.
 -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -15,35 +14,12 @@
         android:paddingBottom="8dp">
 
         <LinearLayout
-            android:id="@+id/actions"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical" />
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginStart="20dp"
-            android:background="@color/palette_divider" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingStart="20dp"
-            android:paddingTop="14dp"
-            android:paddingEnd="20dp"
-            android:paddingBottom="2dp"
-            android:text="@string/settings_section_slideshow"
-            android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
-
-        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="20dp"
-            android:paddingTop="8dp"
+            android:paddingTop="12dp"
             android:paddingEnd="20dp">
 
             <TextView

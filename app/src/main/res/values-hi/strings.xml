@@ -538,6 +538,10 @@
     <string name="settings_grid_cell_large">बड़ा (प्रति पंक्ति कम)</string>
     <string name="settings_grid_names">ग्रिड में फ़ाइल नाम दिखाएँ</string>
     <string name="settings_grid_names_desc">बंद होने पर केवल थंबनेल; नाम देखने के लिए देर तक दबाएँ</string>
+    <string name="viewer_settings">व्यूअर सेटिंग्स</string>
+    <string name="viewer_background_black">काला</string>
+    <string name="viewer_background_white">सफ़ेद</string>
+    <string name="slideshow_settings">स्लाइड शो सेटिंग्स</string>
     <string name="settings_section_slideshow">स्लाइड शो</string>
     <string name="slideshow_shuffle_on">शफ़ल चालू</string>
     <string name="slideshow_shuffle_off">शफ़ल बंद</string>

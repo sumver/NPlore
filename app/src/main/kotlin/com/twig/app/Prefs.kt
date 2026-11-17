@@ -369,6 +369,16 @@ object Prefs {
         sp(ctx).edit().putBoolean(KEY_IMG_AUTOFIT, on).apply()
     }
 
+    /**
+     * Image viewer background: white instead of black, default off. White is what you want
+     * for documents, screenshots and light artwork; black stays the default for photos.
+     */
+    fun imageWhiteBackground(ctx: Context): Boolean = sp(ctx).getBoolean("image_white_background", false)
+
+    fun setImageWhiteBackground(ctx: Context, white: Boolean) {
+        sp(ctx).edit().putBoolean("image_white_background", white).apply()
+    }
+
 
     /** Fullscreen (hide system status bar), default off. */
     fun fullscreen(ctx: Context): Boolean = sp(ctx).getBoolean(KEY_FULLSCREEN, false)

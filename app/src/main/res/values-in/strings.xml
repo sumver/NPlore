@@ -538,6 +538,10 @@
     <string name="settings_grid_cell_large">Besar (lebih sedikit per baris)</string>
     <string name="settings_grid_names">Tampilkan nama file di kisi</string>
     <string name="settings_grid_names_desc">Jika nonaktif, hanya thumbnail; tekan lama untuk melihat nama</string>
+    <string name="viewer_settings">Pengaturan penampil</string>
+    <string name="viewer_background_black">Hitam</string>
+    <string name="viewer_background_white">Putih</string>
+    <string name="slideshow_settings">Pengaturan tayangan slide</string>
     <string name="settings_section_slideshow">Tayangan slide</string>
     <string name="slideshow_shuffle_on">Acak aktif</string>
     <string name="slideshow_shuffle_off">Acak nonaktif</string>

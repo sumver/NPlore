@@ -538,6 +538,10 @@
     <string name="settings_grid_cell_large">大（1行に少なく表示）</string>
     <string name="settings_grid_names">グリッドでファイル名を表示</string>
     <string name="settings_grid_names_desc">オフではサムネイルのみ表示し、長押しで名前を確認できます</string>
+    <string name="viewer_settings">ビューアー設定</string>
+    <string name="viewer_background_black">黒</string>
+    <string name="viewer_background_white">白</string>
+    <string name="slideshow_settings">スライドショー設定</string>
     <string name="settings_section_slideshow">スライドショー</string>
     <string name="slideshow_shuffle_on">シャッフルをオン</string>
     <string name="slideshow_shuffle_off">シャッフルをオフ</string>

@@ -538,6 +538,10 @@
     <string name="settings_grid_cell_large">Grande (menos por linha)</string>
     <string name="settings_grid_names">Mostrar nomes na grade</string>
     <string name="settings_grid_names_desc">Desativado: só miniatura; pressione para ver o nome</string>
+    <string name="viewer_settings">Configurações do visualizador</string>
+    <string name="viewer_background_black">Preto</string>
+    <string name="viewer_background_white">Branco</string>
+    <string name="slideshow_settings">Configurações da apresentação</string>
     <string name="settings_section_slideshow">Apresentação de slides</string>
     <string name="slideshow_shuffle_on">Aleatório ativado</string>
     <string name="slideshow_shuffle_off">Aleatório desativado</string>

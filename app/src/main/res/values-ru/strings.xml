@@ -555,6 +555,10 @@
     <string name="settings_grid_cell_large">Крупный (меньше в ряду)</string>
     <string name="settings_grid_names">Отображать имена файлов в сетке</string>
     <string name="settings_grid_names_desc">Когда выключено, ячейки отображают только миниатюру; нажмите и удерживайте, чтобы увидеть имя файла</string>
+    <string name="viewer_settings">Настройки просмотрщика</string>
+    <string name="viewer_background_black">Чёрный</string>
+    <string name="viewer_background_white">Белый</string>
+    <string name="slideshow_settings">Настройки слайд-шоу</string>
     <string name="settings_section_slideshow">Слайд-шоу</string>
     <string name="slideshow_shuffle_on">Случайный порядок включён</string>
     <string name="slideshow_shuffle_off">Случайный порядок выключен</string>

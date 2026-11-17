@@ -538,6 +538,10 @@
     <string name="settings_grid_cell_large">Grande (meno per riga)</string>
     <string name="settings_grid_names">Mostra nomi nella griglia</string>
     <string name="settings_grid_names_desc">Disattivato: solo miniatura; tieni premuto per vedere il nome</string>
+    <string name="viewer_settings">Impostazioni visualizzatore</string>
+    <string name="viewer_background_black">Nero</string>
+    <string name="viewer_background_white">Bianco</string>
+    <string name="slideshow_settings">Impostazioni presentazione</string>
     <string name="settings_section_slideshow">Presentazione</string>
     <string name="slideshow_shuffle_on">Casuale attivato</string>
     <string name="slideshow_shuffle_off">Casuale disattivato</string>

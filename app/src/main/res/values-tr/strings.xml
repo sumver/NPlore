@@ -538,6 +538,10 @@
     <string name="settings_grid_cell_large">Büyük (satırda daha az)</string>
     <string name="settings_grid_names">Izgarada dosya adlarını göster</string>
     <string name="settings_grid_names_desc">Kapalıyken yalnızca küçük resim; adı görmek için uzun basın</string>
+    <string name="viewer_settings">Görüntüleyici ayarları</string>
+    <string name="viewer_background_black">Siyah</string>
+    <string name="viewer_background_white">Beyaz</string>
+    <string name="slideshow_settings">Slayt gösterisi ayarları</string>
     <string name="settings_section_slideshow">Slayt gösterisi</string>
     <string name="slideshow_shuffle_on">Rastgele açık</string>
     <string name="slideshow_shuffle_off">Rastgele kapalı</string>

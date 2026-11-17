@@ -573,6 +573,10 @@
     <string name="settings_grid_cell_large">Large (fewer per row)</string>
     <string name="settings_grid_names">Show filenames in grid</string>
     <string name="settings_grid_names_desc">When off, cells show only the thumbnail; long-press to see the filename</string>
+    <string name="viewer_settings">Viewer settings</string>
+    <string name="viewer_background_black">Black</string>
+    <string name="viewer_background_white">White</string>
+    <string name="slideshow_settings">Slideshow settings</string>
     <string name="settings_section_slideshow">Slideshow</string>
     <string name="slideshow_shuffle_on">Shuffle on</string>
     <string name="slideshow_shuffle_off">Shuffle off</string>

@@ -109,6 +109,7 @@ class ImageViewerActivity : TwigActivity() {
         super.onCreate(savedInstanceState)
         b = ActivityImageViewerBinding.inflate(layoutInflater)
         setContentView(b.root)
+        applyViewerBackground()
 
         val controlsPadding = b.controls.paddingBottom
         val controlSlots = listOf(b.selectSlot, b.btnShuffle, b.btnPrev, b.btnPlay, b.btnNext, b.btnFit, b.btnDelete)
@@ -498,52 +499,76 @@ class ImageViewerActivity : TwigActivity() {
     // ---- action menu (long-press image / title bar "more") ----
 
     /**
-     * The action menu for the current image. While auto-playing, opening the menu first pauses playback — otherwise
-     * with the dialog open the image keeps advancing and tapping "delete" would delete a different one from the one
-     * the user is looking at.
+     * The menu for the current image. While auto-playing, opening the menu first pauses
+     * playback — otherwise with the dialog open the image keeps advancing and an action
+     * would apply to a different one from the one the user is looking at.
      *
-     * The per-image actions and the **slideshow settings** share this one dialog, on purpose:
-     * interval / keep-awake / loop / scan cap are things the user thinks of while looking at
-     * pictures, not while scrolling the settings page. Shuffle has no row here — the shuffle
-     * button itself remembers its state.
+     * Select and delete are **not** repeated here: the bottom bar already has both, always
+     * visible, and a menu that duplicates them is just a longer list. Slideshow settings are
+     * one entry that opens their own dialog; the per-image actions stay at this level.
      */
     private fun showActions() {
         val file = images.getOrNull(current) ?: return
         if (playing) stop()
         handler.removeCallbacks(hideControls) // don't let the floating bar auto-hide while the menu is open
-        val content = layoutInflater.inflate(R.layout.dialog_image_menu, null)
-        val actions = content.findViewById<LinearLayout>(R.id.actions)
-        lateinit var dialog: AlertDialog
-        val density = resources.displayMetrics.density
+        val labels = arrayOf(
+            getString(R.string.action_share),
+            getString(R.string.image_info),
+            getString(R.string.viewer_settings),
+            getString(R.string.slideshow_settings),
+        )
+        AlertDialog.Builder(this)
+            .setTitle(file.name)
+            .setItems(labels) { _, which ->
+                when (which) {
+                    0 -> runCatching { OpenFiles.share(this, file) }
+                    1 -> MusicDialogs.showInfo(this, file, R.string.image_info)
+                    2 -> showViewerSettings()
+                    else -> showSlideshowSettings()
+                }
+            }
+            .setOnDismissListener { scheduleHide() }
+            .show()
+    }
 
-        fun action(label: String, run: () -> Unit) {
-            actions.addView(
-                TextView(this).apply {
-                    text = label
-                    textSize = 16f
-                    setTextColor(ContextCompat.getColor(this@ImageViewerActivity, R.color.text_primary))
-                    val tv = android.util.TypedValue()
-                    if (theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)) {
-                        setBackgroundResource(tv.resourceId)
-                    }
-                    setPadding((20 * density).toInt(), (13 * density).toInt(), (20 * density).toInt(), (13 * density).toInt())
-                    setOnClickListener {
-                        dialog.dismiss()
-                        run()
-                    }
-                },
-            )
-        }
+    /** Viewer display settings: the colour of the area around the picture (black or white). */
+    private fun showViewerSettings() {
+        handler.removeCallbacks(hideControls)
+        val labels = arrayOf(
+            getString(R.string.viewer_background_black),
+            getString(R.string.viewer_background_white),
+        )
+        AlertDialog.Builder(this)
+            .setTitle(R.string.viewer_settings)
+            .setSingleChoiceItems(labels, if (Prefs.imageWhiteBackground(this)) 1 else 0) { d, which ->
+                Prefs.setImageWhiteBackground(this, which == 1)
+                applyViewerBackground()
+                d.dismiss()
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .setOnDismissListener { scheduleHide() }
+            .show()
+    }
 
-        if (canSelect) {
-            val on = picked.containsKey(file.scheme to file.path)
-            action(getString(if (on) R.string.action_unselect else R.string.action_select)) { togglePick(file) }
-        }
-        action(getString(R.string.action_delete)) { confirmDelete(file) }
-        action(getString(R.string.action_share)) { runCatching { OpenFiles.share(this, file) } }
-        action(getString(R.string.image_info)) { MusicDialogs.showInfo(this, file, R.string.image_info) }
+    /**
+     * White or black behind the picture. The floating bars keep their translucent black (white
+     * icons read on both), so only the letterbox area, the window behind it and the spinner
+     * change — a white spinner would vanish on a white background.
+     */
+    private fun applyViewerBackground() {
+        val white = Prefs.imageWhiteBackground(this)
+        val color = if (white) android.graphics.Color.WHITE else android.graphics.Color.BLACK
+        b.root.setBackgroundColor(color)
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(color))
+        b.loading.indeterminateTintList = android.content.res.ColorStateList.valueOf(
+            if (white) android.graphics.Color.DKGRAY else android.graphics.Color.WHITE,
+        )
+    }
 
-        // ---- slideshow settings ----
+    /** Slideshow options: interval (slider + manual seconds), keep-awake, loop, scan cap. */
+    private fun showSlideshowSettings() {
+        handler.removeCallbacks(hideControls)
+        val content = layoutInflater.inflate(R.layout.dialog_slideshow_settings, null)
         val intervalValue = content.findViewById<TextView>(R.id.interval_value)
         val seek = content.findViewById<SeekBar>(R.id.interval_seek)
         val input = content.findViewById<EditText>(R.id.interval_input)
@@ -606,7 +631,7 @@ class ImageViewerActivity : TwigActivity() {
         loop.isChecked = Prefs.slideshowLoop(this)
         loop.setOnCheckedChangeListener { _, on -> Prefs.setSlideshowLoop(this, on) }
 
-        // Same choices as the old settings row; applies to the next recursive scan.
+        // Same choices as before; applies to the next recursive scan.
         val maxCounts = intArrayOf(500, 1000, 3000, 10000, 30000)
         fun maxLabel(n: Int) = getString(R.string.settings_slideshow_max_n, n)
         maxValue.text = maxLabel(Prefs.slideshowMaxImages(this))
@@ -625,13 +650,12 @@ class ImageViewerActivity : TwigActivity() {
                 .show()
         }
 
-        dialog = AlertDialog.Builder(this)
-            .setTitle(file.name)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.slideshow_settings)
             .setView(content)
             .setNegativeButton(R.string.dialog_close, null)
-            .create()
-        dialog.setOnDismissListener { scheduleHide() }
-        dialog.show()
+            .setOnDismissListener { scheduleHide() }
+            .show()
     }
 
     /** Tick / untick the current image; result is published to [pendingResult] as it changes, picked up by the file panel when it returns to the foreground. */

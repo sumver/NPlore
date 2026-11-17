@@ -538,6 +538,10 @@
     <string name="settings_grid_cell_large">Grand (moins par ligne)</string>
     <string name="settings_grid_names">Afficher les noms en grille</string>
     <string name="settings_grid_names_desc">Désactivé : miniature seule ; appui long pour voir le nom</string>
+    <string name="viewer_settings">Paramètres de la visionneuse</string>
+    <string name="viewer_background_black">Noir</string>
+    <string name="viewer_background_white">Blanc</string>
+    <string name="slideshow_settings">Paramètres du diaporama</string>
     <string name="settings_section_slideshow">Diaporama</string>
     <string name="slideshow_shuffle_on">Lecture aléatoire activée</string>
     <string name="slideshow_shuffle_off">Lecture aléatoire désactivée</string>

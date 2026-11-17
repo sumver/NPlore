@@ -538,6 +538,10 @@
     <string name="settings_grid_cell_large">Lớn (ít ô mỗi hàng)</string>
     <string name="settings_grid_names">Hiện tên tệp trong lưới</string>
     <string name="settings_grid_names_desc">Khi tắt, chỉ hiện ảnh thu nhỏ; nhấn giữ để xem tên</string>
+    <string name="viewer_settings">Cài đặt trình xem</string>
+    <string name="viewer_background_black">Đen</string>
+    <string name="viewer_background_white">Trắng</string>
+    <string name="slideshow_settings">Cài đặt trình chiếu</string>
     <string name="settings_section_slideshow">Trình chiếu</string>
     <string name="slideshow_shuffle_on">Phát ngẫu nhiên đã bật</string>
     <string name="slideshow_shuffle_off">Phát ngẫu nhiên đã tắt</string>

@@ -538,6 +538,10 @@
     <string name="settings_grid_cell_large">Grande (menos por fila)</string>
     <string name="settings_grid_names">Mostrar nombres en cuadrícula</string>
     <string name="settings_grid_names_desc">Desactivado: solo miniatura; mantén pulsado para ver el nombre</string>
+    <string name="viewer_settings">Ajustes del visor</string>
+    <string name="viewer_background_black">Negro</string>
+    <string name="viewer_background_white">Blanco</string>
+    <string name="slideshow_settings">Ajustes de presentación</string>
     <string name="settings_section_slideshow">Presentación</string>
     <string name="slideshow_shuffle_on">Aleatorio activado</string>
     <string name="slideshow_shuffle_off">Aleatorio desactivado</string>

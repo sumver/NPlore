@@ -540,6 +540,10 @@
     <string name="settings_grid_cell_large">大(一行更少)</string>
     <string name="settings_grid_names">網格顯示檔名</string>
     <string name="settings_grid_names_desc">關閉後格子裡只顯示圖,檔名可長按檢視</string>
+    <string name="viewer_settings">看圖設定</string>
+    <string name="viewer_background_black">黑色</string>
+    <string name="viewer_background_white">白色</string>
+    <string name="slideshow_settings">幻燈片設定</string>
     <string name="settings_section_slideshow">幻燈片</string>
     <string name="slideshow_shuffle_on">隨機播放已開啟</string>
     <string name="slideshow_shuffle_off">隨機播放已關閉</string>
