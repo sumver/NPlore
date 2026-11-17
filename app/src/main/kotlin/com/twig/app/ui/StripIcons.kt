@@ -23,34 +23,23 @@ fun sizeStripIcons(root: View, ctx: Context) {
 }
 
 /**
- * Draw the labels under the icons as heavy as possible.
+ * Draw the labels under the icons in **bold** (the normal bold face, nothing heavier).
  *
  * Applied to **every action strip** (the dual-pane middle one and the single-pane edge one):
- * the same screen switches between them on rotation, so they must look alike. Plain
- * [Typeface.BOLD] is nearly invisible at 9sp — Android's CJK fallback font has no real bold
- * face, so the system only synthesises a thin one, and `sans-serif-black` usually falls back
- * to the regular weight for Chinese glyphs. The only dependable way to thicken them is to
- * **stroke the glyph outline and fill it** (FILL_AND_STROKE), on top of the black face.
- *
- * Font size is unchanged. The stroke is measured in em (`strokeWidth = textSize * factor`) so
- * it keeps looking the same at every text-size level and font scale.
+ * the same screen switches between them on rotation, so they must look alike. Font size is
+ * unchanged, and no stroke or synthesised weight is added — this is the plain bold weight.
  */
 fun ActionStripBinding.boldStripLabels() = boldStripLabels(root)
 
 fun boldStripLabels(root: View) {
-    val black = Typeface.create("sans-serif-black", Typeface.BOLD)
     fun walk(v: View) {
         when (v) {
             is TextView -> {
-                v.typeface = black
-                // FILL_AND_STROKE thickens the glyph outline itself; fake bold on top of it
-                // smears the small CJK strokes into blobs at 9sp, so this is the only weight
-                // trick used. ~0.07em keeps the counters open while clearly heavier.
+                v.setTypeface(null, Typeface.BOLD)
                 v.paint.isFakeBoldText = false
-                v.paint.style = android.graphics.Paint.Style.FILL_AND_STROKE
-                v.paint.strokeWidth = v.textSize * 0.07f
-                v.paint.strokeJoin = android.graphics.Paint.Join.ROUND
-                v.paint.strokeCap = android.graphics.Paint.Cap.ROUND
+                // Reset in case a previous pass left the outline style behind.
+                v.paint.style = android.graphics.Paint.Style.FILL
+                v.paint.strokeWidth = 0f
             }
             is ViewGroup -> for (i in 0 until v.childCount) walk(v.getChildAt(i))
         }
