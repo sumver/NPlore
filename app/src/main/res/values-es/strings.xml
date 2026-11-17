@@ -515,6 +515,8 @@
     <string name="settings_show_hidden_desc">Si se desactiva, oculta archivos y carpetas cuyo nombre empieza por punto</string>
     <string name="settings_sniff_types">Detectar tipo sin extensión</string>
     <string name="settings_sniff_types_desc">Lee los primeros 4 KB para elegir icono, visor y miniatura. Una lectura pequeña por archivo, también en red</string>
+    <string name="settings_bold_folders">Nombres de carpetas en negrita</string>
+    <string name="settings_bold_folders_desc">Solo los nombres de carpetas van en negrita; los de archivos no cambian.</string>
     <string name="settings_row_divider">Separadores</string>
     <string name="settings_row_divider_desc">Línea tenue entre filas</string>
     <string name="settings_section_grid">Vista de cuadrícula</string>

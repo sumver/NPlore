@@ -515,6 +515,8 @@
     <string name="settings_show_hidden_desc">Se disattivato, nasconde file e cartelle con nome che inizia con un punto</string>
     <string name="settings_sniff_types">Rileva tipo senza estensione</string>
     <string name="settings_sniff_types_desc">Legge i primi 4 KB per icona, visualizzatore e miniatura. Una piccola lettura per file, anche in rete</string>
+    <string name="settings_bold_folders">Nomi delle cartelle in grassetto</string>
+    <string name="settings_bold_folders_desc">Solo le cartelle sono in grassetto; i nomi dei file restano invariati.</string>
     <string name="settings_row_divider">Separatori</string>
     <string name="settings_row_divider_desc">Linea tenue tra le righe</string>
     <string name="settings_section_grid">Vista griglia</string>

@@ -72,6 +72,8 @@ class FileAdapter(
     private val thumbs: Boolean = false,
     var gridMode: Int = 0,
     private val gridNames: Boolean = true,
+    /** Directory names in bold so folders stand out from files; file names stay normal. */
+    private val boldFolders: Boolean = false,
     /** Text size tier (0/1/2), independent of [density]; defaults to follow row height, see `Prefs.textSize`. */
     private val textSize: Int = density,
     private val onInfo: (PaneViewModel.FileNode) -> Unit = {},
@@ -973,6 +975,11 @@ class FileAdapter(
             b.root.minimumHeight = (rowH * dpi).toInt()
             size(b.icon, iconDp, dpi)
             b.name.setTextSize(TypedValue.COMPLEX_UNIT_SP, nameSp)
+            // Folder names can be drawn bold so directories read differently from files;
+            // every other row explicitly goes back to normal (views are recycled).
+            b.name.setTypeface(null,
+                if (boldFolders && (node as? PaneViewModel.FileNode)?.file?.isDir == true) Typeface.BOLD
+                else Typeface.NORMAL)
             b.meta.setTextSize(TypedValue.COMPLEX_UNIT_SP, metaSp)
             for (count in listOf(b.directoryCount, b.fileCount)) {
                 count.setTextSize(TypedValue.COMPLEX_UNIT_SP, metaSp)

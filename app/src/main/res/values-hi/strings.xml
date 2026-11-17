@@ -515,6 +515,8 @@
     <string name="settings_show_hidden_desc">बंद होने पर डॉट से शुरू नाम की फ़ाइलें और फ़ोल्डर छिपेंगे</string>
     <string name="settings_sniff_types">बिना एक्सटेंशन फ़ाइल का प्रकार पहचानें</string>
     <string name="settings_sniff_types_desc">आइकन, व्यूअर और थंबनेल चुनने के लिए पहले 4 KB पढ़ता है। हर ऐसी फ़ाइल पर थोड़ा पढ़ना होगा, नेटवर्क पर भी</string>
+    <string name="settings_bold_folders">फ़ोल्डर नाम बोल्ड</string>
+    <string name="settings_bold_folders_desc">केवल फ़ोल्डर नाम बोल्ड होते हैं; फ़ाइल नाम सामान्य रहते हैं।</string>
     <string name="settings_row_divider">विभाजक</string>
     <string name="settings_row_divider_desc">सूची की पंक्तियों के बीच हल्की रेखा</string>
     <string name="settings_section_grid">ग्रिड दृश्य</string>

@@ -215,6 +215,11 @@ class SettingsActivity : TwigActivity() {
             set = { Prefs.setTextSize(this, it) },
         )
         switchRow(
+            getString(R.string.settings_bold_folders), getString(R.string.settings_bold_folders_desc),
+            get = { Prefs.boldFolders(this) },
+            set = { Prefs.setBoldFolders(this, it) },
+        )
+        switchRow(
             getString(R.string.settings_tap_row_to_select), getString(R.string.settings_tap_row_to_select_desc),
             get = { Prefs.tapRowToSelect(this) },
             set = { Prefs.setTapRowToSelect(this, it) },

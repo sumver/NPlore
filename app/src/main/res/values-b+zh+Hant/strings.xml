@@ -517,6 +517,8 @@
     <string name="settings_show_hidden_desc">關閉時,名字以點開頭的檔案與目錄不顯示</string>
     <string name="settings_sniff_types">識別無副檔名檔案的型別</string>
     <string name="settings_sniff_types_desc">讀取無副檔名檔案的前 4 KB 來決定圖示、開啟方式和縮圖。每個這樣的檔案多一次小讀取,網路檔案也一樣</string>
+    <string name="settings_bold_folders">資料夾名稱加粗</string>
+    <string name="settings_bold_folders_desc">只有資料夾名稱會加粗，檔名維持不變。</string>
     <string name="settings_row_divider">分割線</string>
     <string name="settings_row_divider_desc">列表相鄰兩行之間畫一條淡線</string>
     <string name="settings_section_grid">網格檢視</string>

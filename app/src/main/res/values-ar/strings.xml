@@ -515,6 +515,8 @@
     <string name="settings_show_hidden_desc">عند تعطيله تخفى الملفات والمجلدات التي يبدأ اسمها بنقطة</string>
     <string name="settings_sniff_types">كشف نوع الملفات بلا امتداد</string>
     <string name="settings_sniff_types_desc">يقرأ أول 4 KB لاختيار الأيقونة والعارض والمصغرة. قراءة صغيرة لكل ملف بلا امتداد، حتى عبر الشبكة</string>
+    <string name="settings_bold_folders">أسماء المجلدات عريضة</string>
+    <string name="settings_bold_folders_desc">تُعرض أسماء المجلدات فقط بالخط العريض، وتظل أسماء الملفات كما هي.</string>
     <string name="settings_row_divider">الفواصل</string>
     <string name="settings_row_divider_desc">خط خفيف بين صفوف القائمة</string>
     <string name="settings_section_grid">عرض الشبكة</string>

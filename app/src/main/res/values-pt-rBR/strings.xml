@@ -515,6 +515,8 @@
     <string name="settings_show_hidden_desc">Desativado: oculta arquivos e pastas cujo nome começa com ponto</string>
     <string name="settings_sniff_types">Detectar tipo sem extensão</string>
     <string name="settings_sniff_types_desc">Lê os primeiros 4 KB para escolher ícone, visualizador e miniatura. Uma pequena leitura por arquivo, inclusive na rede</string>
+    <string name="settings_bold_folders">Nomes de pastas em negrito</string>
+    <string name="settings_bold_folders_desc">Apenas as pastas ficam em negrito; os nomes de arquivos não mudam.</string>
     <string name="settings_row_divider">Divisórias</string>
     <string name="settings_row_divider_desc">Linha discreta entre as linhas</string>
     <string name="settings_section_grid">Visualização em grade</string>

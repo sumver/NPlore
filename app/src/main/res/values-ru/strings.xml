@@ -532,6 +532,8 @@
     <string name="settings_show_hidden_desc">Если отключено, файлы и папки, имена которых начинаются с точки, будут скрыты</string>
     <string name="settings_sniff_types">Определение типа файлов без расширения</string>
     <string name="settings_sniff_types_desc">Считывает первые 4 КБ каждого файла без расширения, чтобы определить его иконку, программу для просмотра и миниатюру. Ценой одной небольшой операции чтения для каждого такого файла, в том числе по сети</string>
+    <string name="settings_bold_folders">Жирные названия папок</string>
+    <string name="settings_bold_folders_desc">Полужирным выделяются только папки, имена файлов не меняются.</string>
     <string name="settings_row_divider">Разделители</string>
     <string name="settings_row_divider_desc">Рисовать тонкую линию между строками списка</string>
     <string name="settings_section_grid">Сеточный вид</string>

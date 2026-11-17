@@ -515,6 +515,8 @@
     <string name="settings_show_hidden_desc">Aus: Dateien und Ordner mit Punkt am Namensanfang ausblenden</string>
     <string name="settings_sniff_types">Typ von Dateien ohne Erweiterung erkennen</string>
     <string name="settings_sniff_types_desc">Liest die ersten 4 KB für Symbol, Viewer und Vorschau. Ein kleiner Lesezugriff pro Datei, auch im Netzwerk</string>
+    <string name="settings_bold_folders">Fettgedruckte Ordnernamen</string>
+    <string name="settings_bold_folders_desc">Nur Ordnernamen werden fett gedruckt, Dateinamen bleiben unverändert.</string>
     <string name="settings_row_divider">Trennlinien</string>
     <string name="settings_row_divider_desc">Dezente Linie zwischen Listenzeilen</string>
     <string name="settings_section_grid">Rasteransicht</string>

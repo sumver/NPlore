@@ -515,6 +515,8 @@
     <string name="settings_show_hidden_desc">Désactivé : masque les fichiers et dossiers dont le nom commence par un point</string>
     <string name="settings_sniff_types">Détecter le type des fichiers sans extension</string>
     <string name="settings_sniff_types_desc">Lit les premiers 4 Ko pour choisir icône, lecteur et miniature. Une petite lecture par fichier, même sur le réseau</string>
+    <string name="settings_bold_folders">Noms de dossiers en gras</string>
+    <string name="settings_bold_folders_desc">Seuls les noms de dossiers sont en gras ; les noms de fichiers restent inchangés.</string>
     <string name="settings_row_divider">Séparateurs</string>
     <string name="settings_row_divider_desc">Ligne discrète entre les lignes</string>
     <string name="settings_section_grid">Vue en grille</string>

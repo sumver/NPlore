@@ -515,6 +515,8 @@
     <string name="settings_show_hidden_desc">Khi tắt, ẩn tệp và thư mục có tên bắt đầu bằng dấu chấm</string>
     <string name="settings_sniff_types">Nhận dạng tệp không có phần mở rộng</string>
     <string name="settings_sniff_types_desc">Đọc 4 KB đầu để chọn biểu tượng, trình xem và ảnh thu nhỏ. Mỗi tệp không đuôi cần một lần đọc nhỏ, kể cả trên mạng</string>
+    <string name="settings_bold_folders">Tên thư mục in đậm</string>
+    <string name="settings_bold_folders_desc">Chỉ tên thư mục được in đậm; tên tệp giữ nguyên.</string>
     <string name="settings_row_divider">Đường phân cách</string>
     <string name="settings_row_divider_desc">Vẽ đường mảnh giữa các hàng</string>
     <string name="settings_section_grid">Chế độ lưới</string>

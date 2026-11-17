@@ -684,6 +684,16 @@ object Prefs {
     }
 
     /**
+     * Draw **directory** names in bold so folders stand out from files at a glance; off by
+     * default. File names keep the normal weight, and this never touches other text.
+     */
+    fun boldFolders(ctx: Context): Boolean = sp(ctx).getBoolean("bold_folders", false)
+
+    fun setBoldFolders(ctx: Context, on: Boolean) {
+        sp(ctx).edit().putBoolean("bold_folders", on).apply()
+    }
+
+    /**
      * Text decoding priority: when the bytes are not Unicode, try each in this order
      * (see [TextCodec]). Default is GB18030 only — a strict superset of GBK, so it
      * still matches the old scattered "UTF-8 fails, fall back to GBK" behavior.
@@ -729,7 +739,7 @@ object Prefs {
      * returning from settings, MainActivity recreates. */
     fun uiSignature(ctx: Context): String = listOf(
         density(ctx), textSize(ctx), thumbs(ctx), thumbsGrid(ctx), thumbsGridNames(ctx), gridCell(ctx), thumbsPlaybackProgress(ctx),
-        showHidden(ctx), currentUserInternalStorageOnly(ctx), rowDivider(ctx), autoTreeIndent(ctx), paneLayout(ctx), tapRowToSelect(ctx), sniffTypes(ctx), dateFormat(ctx), folderCounts(ctx), folderCountsLocalOnly(ctx), unixPermissions(ctx), unixPermissionsOctal(ctx), trashEnabled(ctx), toolbarAtBottom(ctx), hideTitleBarPortrait(ctx), hidePathBarSinglePane(ctx), pathBarAtBottom(ctx), showTerminalEntry(ctx), showMusicEntry(ctx),
+        showHidden(ctx), currentUserInternalStorageOnly(ctx), rowDivider(ctx), boldFolders(ctx), autoTreeIndent(ctx), paneLayout(ctx), tapRowToSelect(ctx), sniffTypes(ctx), dateFormat(ctx), folderCounts(ctx), folderCountsLocalOnly(ctx), unixPermissions(ctx), unixPermissionsOctal(ctx), trashEnabled(ctx), toolbarAtBottom(ctx), hideTitleBarPortrait(ctx), hidePathBarSinglePane(ctx), pathBarAtBottom(ctx), showTerminalEntry(ctx), showMusicEntry(ctx),
     ).joinToString(",")
 
     /** Last active queue id (NOW or a named playlist), used by cold-start resume to locate the right list. */

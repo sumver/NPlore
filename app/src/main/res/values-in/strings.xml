@@ -515,6 +515,8 @@
     <string name="settings_show_hidden_desc">Jika nonaktif, sembunyikan file dan folder yang namanya diawali titik</string>
     <string name="settings_sniff_types">Deteksi jenis file tanpa ekstensi</string>
     <string name="settings_sniff_types_desc">Baca 4 KB pertama untuk ikon, penampil dan thumbnail. Satu pembacaan kecil per file, termasuk di jaringan</string>
+    <string name="settings_bold_folders">Nama folder tebal</string>
+    <string name="settings_bold_folders_desc">Hanya nama folder yang ditebalkan; nama file tetap biasa.</string>
     <string name="settings_row_divider">Pemisah</string>
     <string name="settings_row_divider_desc">Garis tipis di antara baris</string>
     <string name="settings_section_grid">Tampilan kisi</string>

@@ -272,6 +272,7 @@ class PaneFragment : Fragment() {
             thumbs = Prefs.thumbs(requireContext()),
             gridMode = Prefs.thumbsGrid(requireContext()),
             gridNames = Prefs.thumbsGridNames(requireContext()),
+            boldFolders = Prefs.boldFolders(requireContext()),
             selectFilesByRow = host?.selectFilesByRow == true,
             onClick = click@{ node ->
                 viewModel.pathBarExpanded = false
