@@ -297,9 +297,6 @@ class MainActivity : TwigActivity(), PaneFragment.Host {
         applyLayoutMode()
         applyFullscreen()
 
-        // Desktop long-press menu: re-publish every time we enter the main UI, so language changes follow too (see Shortcuts)
-        com.twig.app.ui.Shortcuts.publish(this)
-
         readRevealExtras(intent)
         readMountExtras(intent)
         readLocateExtras(intent)
@@ -454,6 +451,10 @@ class MainActivity : TwigActivity(), PaneFragment.Host {
         for (s in listOf(b.browser.stripMid, b.browser.stripLeft, b.browser.stripRight)) applyStripState(s, hideTitleBar)
         // Sharing may have been turned off via the notification bar's "stop" button (the UI wasn't even present); sync once on returning to foreground
         syncShareIcon()
+        // Desktop long-press menu: re-publish on every foreground pass. It also covers language
+        // changes (Activities are recreated) and the Settings switches that choose which entries
+        // the menu offers (see Shortcuts) — without needing a layout recreate.
+        com.twig.app.ui.Shortcuts.publish(this)
         // SD cards / USB drives are usually inserted/removed while the app isn't in the foreground; rescan on return — only refresh the tree if something changed
         rescanVolumes()
         if (AndroidDataAccess.instance?.refresh() == true) onSafGrantsChanged()

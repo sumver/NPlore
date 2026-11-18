@@ -73,6 +73,19 @@ object Prefs {
         sp(ctx).edit().putBoolean("show_music_entry", on).apply()
     }
 
+    /**
+     * Which entries the launcher's **long-press app-icon menu** publishes (see `Shortcuts`).
+     * Separate from [showMusicEntry] / [showTerminalEntry] on purpose: the toolbar entry and
+     * the desktop menu are different surfaces, and hiding one should not silently hide the
+     * other. Both default on, matching the menu this app shipped before it was configurable.
+     */
+    fun launcherShortcut(ctx: Context, id: String): Boolean =
+        sp(ctx).getBoolean("launcher_shortcut_$id", true)
+
+    fun setLauncherShortcut(ctx: Context, id: String, on: Boolean) {
+        sp(ctx).edit().putBoolean("launcher_shortcut_$id", on).apply()
+    }
+
     enum class BackAction { CLOSE, EXIT, UP, UP_EXIT }
 
     fun backAction(ctx: Context): BackAction {

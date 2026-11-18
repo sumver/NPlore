@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Twig</string>
+    <string name="app_name">NPlore</string>
     <string name="pane_left">Khung 1</string>
     <string name="pane_right">Khung 2</string>
     <string name="action_up">Lên trên</string>
@@ -122,14 +122,14 @@
     <string name="pin_shortcut_unsupported">Trình khởi chạy này không hỗ trợ ghim lối tắt</string>
     <string name="shortcut_open_mode_title">Cách mở lối tắt</string>
     <string name="shortcut_open_auto">Tự động (như khi chạm)</string>
-    <string name="shortcut_source_unavailable">Không truy cập được nguồn tệp; mở Twig</string>
+    <string name="shortcut_source_unavailable">Không truy cập được nguồn tệp; mở NPlore</string>
     <string name="confirm_remove_favorite">Bỏ %1$s khỏi yêu thích?</string>
     <string name="action_rename">Đổi tên</string>
     <string name="hint_name">Tên</string>
     <string name="dialog_ok">OK</string>
     <string name="dialog_cancel">Hủy</string>
     <string name="perm_needed_title">Cần quyền truy cập bộ nhớ</string>
-    <string name="perm_needed_msg">Twig cần quyền truy cập mọi tệp để duyệt bộ nhớ. Hãy bật trong trang cài đặt tiếp theo.</string>
+    <string name="perm_needed_msg">NPlore cần quyền truy cập mọi tệp để duyệt bộ nhớ. Hãy bật trong trang cài đặt tiếp theo.</string>
     <string name="perm_go_settings">Mở cài đặt</string>
     <string name="empty_dir">(Thư mục trống)</string>
     <string name="msg_no_selection">Chưa chọn mục nào</string>
@@ -254,7 +254,7 @@
     <string name="compress_overwrite">%1$s đã tồn tại. Ghi đè?</string>
     <string name="progress_compress">Đang nén…</string>
     <string name="compress_password_hint">Mật khẩu (tùy chọn)</string>
-    <string name="compress_encrypt_note">AES-256; tệp nén được mã hóa chỉ đọc trong Twig</string>
+    <string name="compress_encrypt_note">AES-256; tệp nén được mã hóa chỉ đọc trong NPlore</string>
     <string name="archive_password">Mật khẩu tệp nén</string>
     <string name="archive_save_pw">Lưu mật khẩu</string>
     <string name="archive_wrong_pw">Sai mật khẩu</string>
@@ -385,6 +385,7 @@
     <string name="settings_clear_open_defaults">Xóa ứng dụng đã ghi nhớ</string>
     <string name="settings_open_defaults_count">Đã ghi nhớ %1$d phần mở rộng</string>
     <string name="viewer_theme">Bảng màu</string>
+    <string name="viewer_long_line_nowrap">Tệp này có một dòng rất dài; đã tắt ngắt dòng.</string>
     <string name="viewer_wrap">Ngắt dòng</string>
     <string name="viewer_line_numbers">Số dòng</string>
     <string name="viewer_search">Tìm</string>
@@ -486,7 +487,7 @@
     <string name="install_no_apk">Không có APK trong gói</string>
     <string name="install_failed">Cài thất bại: %1$s</string>
     <string name="install_done">Đã cài</string>
-    <string name="install_need_permission">Twig cần quyền cài ứng dụng không rõ nguồn gốc để cài gói ứng dụng.</string>
+    <string name="install_need_permission">NPlore cần quyền cài ứng dụng không rõ nguồn gốc để cài gói ứng dụng.</string>
     <string name="install_settings">Mở cài đặt</string>
     <string name="capacity_format">Trống %1$s / tổng %2$s</string>
     <string name="action_add_smb">Thêm máy chủ SMB…</string>
@@ -519,6 +520,8 @@
     <string name="settings_bold_folders_desc">Chỉ tên thư mục được in đậm; tên tệp giữ nguyên.</string>
     <string name="settings_section_appearance">Giao diện</string>
     <string name="settings_section_layout">Bố cục</string>
+    <string name="settings_section_launcher">Menu biểu tượng ứng dụng</string>
+    <string name="settings_launcher_shortcut_desc">Hiện mục này khi nhấn giữ biểu tượng ứng dụng</string>
     <string name="settings_section_list">Nội dung danh sách</string>
     <string name="settings_section_grid_thumbs">Lưới và ảnh thu nhỏ</string>
     <string name="settings_section_actions">Thao tác và phản hồi</string>
@@ -799,9 +802,9 @@
     <string name="share_failed">Không bắt đầu chia sẻ được: %s</string>
     <string name="share_notif_title">Đang chia sẻ tại %s</string>
     <string name="share_notif_text">%1$s · %2$s</string>
-    <string name="share_scan">Tìm thiết bị Twig</string>
+    <string name="share_scan">Tìm thiết bị NPlore</string>
     <string name="share_scanning">Đang tìm thiết bị trong mạng cục bộ…</string>
-    <string name="share_scan_none">Không có thiết bị Twig đang chia sẻ trong mạng này.</string>
+    <string name="share_scan_none">Không có thiết bị NPlore đang chia sẻ trong mạng này.</string>
     <string name="share_scan_found">Thiết bị tìm thấy</string>
     <string name="share_scan_added">Đã thêm %s</string>
     <string name="share_web_sources">Mọi nguồn</string>
@@ -877,7 +880,7 @@
     <string name="master_pw_new">Mật khẩu mới</string>
     <string name="master_pw_repeat">Nhập lại mật khẩu</string>
     <string name="master_pw_current">Mật khẩu hiện tại</string>
-    <string name="master_pw_unlock_title">Mở khóa Twig</string>
+    <string name="master_pw_unlock_title">Mở khóa NPlore</string>
     <string name="master_pw_unlock_note">Nhập mật khẩu chính để dùng mật khẩu máy chủ đã lưu.</string>
     <string name="master_pw_mismatch">Hai lần nhập không khớp</string>
     <string name="master_pw_too_short">Dùng ít nhất 6 ký tự</string>
@@ -906,8 +909,8 @@
     <string name="backup_imported">Đã nhập %1$d kết nối, %2$d mật khẩu, %3$d khóa, %4$d cài đặt</string>
     <string name="backup_import_failed">Nhập thất bại: %1$s</string>
     <string name="backup_bad_password">Sai mật khẩu hoặc tệp đã bị sửa</string>
-    <string name="backup_bad_format">Không phải tệp sao lưu Twig</string>
-    <string name="backup_restart_note">Khởi động lại Twig để áp dụng mọi cài đặt.</string>
+    <string name="backup_bad_format">Không phải tệp sao lưu NPlore</string>
+    <string name="backup_restart_note">Khởi động lại NPlore để áp dụng mọi cài đặt.</string>
     <string name="backup_working">Đang xử lý…</string>
     <string name="backup_locked">Mở khóa bằng mật khẩu chính trước</string>
     <string name="picker_hint_dir">Mở thư mục muốn chọn, rồi chạm vào %1$s</string>
@@ -916,7 +919,7 @@
     <string name="backup_exported_at">Đã xuất đến %1$s</string>
     <string name="action_lock">Khóa</string>
     <string name="action_exit">Thoát</string>
-    <string name="exit_title">Thoát Twig</string>
+    <string name="exit_title">Thoát NPlore</string>
     <string name="exit_note">Các mục sau sẽ dừng:</string>
     <string name="exit_running_music">Đang phát: %1$s</string>
     <string name="exit_running_share">Đang chia sẻ Wi-Fi</string>
@@ -928,7 +931,12 @@
         <item quantity="other">%1$d phiên dòng lệnh</item>
     </plurals>
     <string name="settings_section_about">Giới thiệu</string>
-    <string name="settings_about">Giới thiệu Twig</string>
+    <string name="about_version_label">Phiên bản</string>
+    <string name="about_license_label">Giấy phép</string>
+    <string name="about_fork_statement">NPlore là phiên bản tùy chỉnh dựa trên Twig</string>
+    <string name="about_twig_project">Dự án Twig:</string>
+    <string name="about_nplore_project">Dự án NPlore:</string>
+    <string name="settings_about">Giới thiệu NPlore</string>
     <string name="about_version">Phiên bản %1$s (%2$d)</string>
     <string name="about_body">%1$s\nGiấy phép: GPL-3.0-only\n\nMã nguồn, vấn đề và bản phát hành:\n%2$s</string>
     <string name="about_open">Trang dự án</string>
@@ -1009,7 +1017,7 @@
     <string name="website_debug">Gỡ lỗi trang web</string>
     <string name="website_debug_console">Bảng điều khiển</string>
     <string name="website_debug_pc">Gỡ lỗi qua máy tính (phiên này)</string>
-    <string name="website_debug_pc_help">Bật gỡ lỗi USB trên điện thoại và kết nối máy tính đáng tin cậy. Mở chrome://inspect/#devices trong Chrome trên máy tính rồi chọn Inspect.\n\nCông tắc áp dụng cho mọi WebView của Twig và tự tắt khi rời màn hình trang web.</string>
+    <string name="website_debug_pc_help">Bật gỡ lỗi USB trên điện thoại và kết nối máy tính đáng tin cậy. Mở chrome://inspect/#devices trong Chrome trên máy tính rồi chọn Inspect.\n\nCông tắc áp dụng cho mọi WebView của NPlore và tự tắt khi rời màn hình trang web.</string>
     <string name="website_debug_js_input">JavaScript chạy trên trang hiện tại</string>
     <string name="website_debug_css_input">CSS để xem trước trên trang này</string>
     <string name="website_debug_run">Chạy</string>
@@ -1019,7 +1027,7 @@
     <string name="website_debug_console_empty">Nhật ký, lỗi và kết quả JavaScript xuất hiện ở đây. Chạy mã trong thẻ Script.</string>
     <string name="website_debug_style_scope">Xem trước CSS chỉ áp dụng cho cùng nguồn của trang đã lưu.</string>
     <string name="website_debug_pc_forced">Gỡ lỗi qua máy tính: hệ thống bắt buộc bật</string>
-    <string name="website_debug_pc_forced_help">Loại bản dựng Android là %1$s. WebView bắt buộc bật gỡ lỗi web và không cho phép Twig tắt.\n\nKết nối qua gỡ lỗi USB và chrome://inspect/#devices trong Chrome trên máy tính.</string>
+    <string name="website_debug_pc_forced_help">Loại bản dựng Android là %1$s. WebView bắt buộc bật gỡ lỗi web và không cho phép NPlore tắt.\n\nKết nối qua gỡ lỗi USB và chrome://inspect/#devices trong Chrome trên máy tính.</string>
     <string name="website_debug_elements">Phần tử</string>
     <string name="website_debug_pick">Chọn phần tử</string>
     <string name="website_debug_pick_parent">Phần tử cha</string>
@@ -1078,8 +1086,8 @@
     <string name="batch_working">Đang đổi tên…</string>
     <string name="batch_done">Đã đổi tên %d mục</string>
     <string name="batch_failed">Đã đổi tên %1$d mục. Đã dừng: %2$s</string>
-    <string name="twig_shortcut">Lối tắt Twig</string>
-    <string name="twig_command_shortcut">Lối tắt lệnh Twig</string>
+    <string name="twig_shortcut">Lối tắt NPlore</string>
+    <string name="twig_command_shortcut">Lối tắt lệnh NPlore</string>
     <string name="shortcut_pick_node">Chọn thư mục, tệp hoặc trang web rồi xác nhận</string>
     <string name="shortcut_pick_command">Chọn thư mục cục bộ hoặc vị trí SSH (SFTP)</string>
     <string name="cmd_use_privileged">Sử dụng phiên đặc quyền (%1$s)</string>
@@ -1161,7 +1169,7 @@
     <string name="settings_completion_vibration">Rung khi hoàn tất</string>
     <string name="settings_completion_vibration_desc">Sao chép, di chuyển, xóa, nén và giải nén</string>
     <string name="settings_foreground_completion">Thông báo hoàn tất khi đang dùng ứng dụng</string>
-    <string name="settings_foreground_completion_desc">Cũng thông báo khi đang dùng Twig. Luôn thông báo khi chạy nền hoặc màn hình bị khóa.</string>
+    <string name="settings_foreground_completion_desc">Cũng thông báo khi đang dùng NPlore. Luôn thông báo khi chạy nền hoặc màn hình bị khóa.</string>
 
     <string name="settings_back_action">Nút Quay lại trên màn hình chính</string>
     <string name="settings_back_close">Đóng màn hình (mặc định)</string>
@@ -1221,7 +1229,7 @@
     <string name="player_subtitle_text_color">Màu chữ</string>
     <string name="pdf_password">Mật khẩu PDF</string>
     <string name="pdf_password_retry">Mật khẩu không được chấp nhận hoặc PDF dùng kiểu mã hóa không được hỗ trợ. Hãy thử lại.</string>
-    <string name="pdf_password_unsupported">PDF này cần mật khẩu hoặc dùng kiểu mã hóa không được hỗ trợ. Phiên bản Android này không thể mở khóa trong Twig. Hãy thử ứng dụng PDF khác.</string>
+    <string name="pdf_password_unsupported">PDF này cần mật khẩu hoặc dùng kiểu mã hóa không được hỗ trợ. Phiên bản Android này không thể mở khóa trong NPlore. Hãy thử ứng dụng PDF khác.</string>
     <string name="theme_oled">Đen (OLED)</string>
     <string name="transfer_retry">Thử lại các mục chưa hoàn tất</string>
     <string name="transfer_retry_detail">Chỉ thử lại các mục chưa hoàn tất. Bỏ qua tệp đã hoàn tất; tiếp tục truyền tệp còn dở nếu được hỗ trợ.</string>
@@ -1309,7 +1317,7 @@
     <string name="search_engine_presets">Chọn công cụ tìm kiếm…</string>
     <string name="search_engine_home">Trang chủ tìm kiếm</string>
     <string name="search_engine_template">Mẫu URL tìm kiếm</string>
-    <string name="search_engine_hint">Dùng khi chọn Twig để tìm kiếm web qua hệ thống. Không có từ khóa sẽ mở trang chủ; văn bản tìm kiếm thay thế {query}. Cả hai địa chỉ phải dùng HTTP hoặc HTTPS.</string>
+    <string name="search_engine_hint">Dùng khi chọn NPlore để tìm kiếm web qua hệ thống. Không có từ khóa sẽ mở trang chủ; văn bản tìm kiếm thay thế {query}. Cả hai địa chỉ phải dùng HTTP hoặc HTTPS.</string>
     <string name="search_engine_reset">Khôi phục mặc định</string>
     <string name="search_engine_invalid_template">Nhập URL HTTP(S) có chứa {query}</string>
     <string name="website_copy_link">Sao chép liên kết</string>

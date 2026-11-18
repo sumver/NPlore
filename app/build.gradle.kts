@@ -75,7 +75,7 @@ android {
     ndkVersion = "26.1.10909125"
 
     defaultConfig {
-        applicationId = "com.twig.app"
+        applicationId = "cn.sumver.nplore"
         minSdk = 24
         targetSdk = 34
         versionCode = 322

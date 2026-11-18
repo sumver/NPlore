@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Twig</string>
+    <string name="app_name">NPlore</string>
     <string name="pane_left">ペイン1</string>
     <string name="pane_right">ペイン2</string>
     <string name="action_up">上へ</string>
@@ -122,14 +122,14 @@
     <string name="pin_shortcut_unsupported">このランチャーはショートカットの追加に対応していません</string>
     <string name="shortcut_open_mode_title">ショートカットの開き方</string>
     <string name="shortcut_open_auto">自動（タップ時と同じ）</string>
-    <string name="shortcut_source_unavailable">ファイルの接続先にアクセスできないため、Twigを開きます</string>
+    <string name="shortcut_source_unavailable">ファイルの接続先にアクセスできないため、NPloreを開きます</string>
     <string name="confirm_remove_favorite">%1$s をお気に入りから削除しますか？</string>
     <string name="action_rename">名前変更</string>
     <string name="hint_name">名前</string>
     <string name="dialog_ok">OK</string>
     <string name="dialog_cancel">キャンセル</string>
     <string name="perm_needed_title">ストレージへのアクセスが必要</string>
-    <string name="perm_needed_msg">Twigには「すべてのファイルへのアクセス」が必要です。次の設定画面で有効にしてください。</string>
+    <string name="perm_needed_msg">NPloreには「すべてのファイルへのアクセス」が必要です。次の設定画面で有効にしてください。</string>
     <string name="perm_go_settings">設定を開く</string>
     <string name="empty_dir">（空のフォルダー）</string>
     <string name="msg_no_selection">何も選択されていません</string>
@@ -254,7 +254,7 @@
     <string name="compress_overwrite">%1$s は既に存在します。上書きしますか？</string>
     <string name="progress_compress">圧縮中…</string>
     <string name="compress_password_hint">パスワード（任意）</string>
-    <string name="compress_encrypt_note">AES-256。暗号化アーカイブはTwigでは読み取り専用です</string>
+    <string name="compress_encrypt_note">AES-256。暗号化アーカイブはNPloreでは読み取り専用です</string>
     <string name="archive_password">アーカイブのパスワード</string>
     <string name="archive_save_pw">パスワードを保存</string>
     <string name="archive_wrong_pw">パスワードが違います</string>
@@ -385,6 +385,7 @@
     <string name="settings_clear_open_defaults">記憶したアプリを消去</string>
     <string name="settings_open_defaults_count">拡張子を %1$d 個記憶</string>
     <string name="viewer_theme">配色</string>
+    <string name="viewer_long_line_nowrap">このファイルには非常に長い行があるため、折り返しをオフにしました。</string>
     <string name="viewer_wrap">折り返し</string>
     <string name="viewer_line_numbers">行番号</string>
     <string name="viewer_search">検索</string>
@@ -486,7 +487,7 @@
     <string name="install_no_apk">このバンドルにAPKはありません</string>
     <string name="install_failed">インストールに失敗：%1$s</string>
     <string name="install_done">インストール済み</string>
-    <string name="install_need_permission">アプリバンドルのインストールには、Twigの「不明なアプリのインストール」許可が必要です</string>
+    <string name="install_need_permission">アプリバンドルのインストールには、NPloreの「不明なアプリのインストール」許可が必要です</string>
     <string name="install_settings">設定を開く</string>
     <string name="capacity_format">空き %1$s／合計 %2$s</string>
     <string name="action_add_smb">SMBサーバーを追加…</string>
@@ -519,6 +520,8 @@
     <string name="settings_bold_folders_desc">太字になるのはフォルダー名だけで、ファイル名は変わりません。</string>
     <string name="settings_section_appearance">外観</string>
     <string name="settings_section_layout">レイアウト</string>
+    <string name="settings_section_launcher">アプリアイコンのメニュー</string>
+    <string name="settings_launcher_shortcut_desc">アプリアイコンを長押ししたときに表示します</string>
     <string name="settings_section_list">リストの内容</string>
     <string name="settings_section_grid_thumbs">グリッドとサムネイル</string>
     <string name="settings_section_actions">操作とフィードバック</string>
@@ -799,9 +802,9 @@
     <string name="share_failed">共有を開始できません：%s</string>
     <string name="share_notif_title">%s で共有中</string>
     <string name="share_notif_text">%1$s · %2$s</string>
-    <string name="share_scan">Twig端末を検索</string>
+    <string name="share_scan">NPlore端末を検索</string>
     <string name="share_scanning">ローカルネットワークの端末を検索中…</string>
-    <string name="share_scan_none">このネットワークで共有中のTwig端末はありません</string>
+    <string name="share_scan_none">このネットワークで共有中のNPlore端末はありません</string>
     <string name="share_scan_found">見つかった端末</string>
     <string name="share_scan_added">%s を追加しました</string>
     <string name="share_web_sources">すべてのソース</string>
@@ -877,7 +880,7 @@
     <string name="master_pw_new">新しいパスワード</string>
     <string name="master_pw_repeat">パスワードを再入力</string>
     <string name="master_pw_current">現在のパスワード</string>
-    <string name="master_pw_unlock_title">Twigのロックを解除</string>
+    <string name="master_pw_unlock_title">NPloreのロックを解除</string>
     <string name="master_pw_unlock_note">保存したサーバーパスワードを使うにはマスターパスワードを入力してください</string>
     <string name="master_pw_mismatch">入力が一致しません</string>
     <string name="master_pw_too_short">6文字以上にしてください</string>
@@ -906,8 +909,8 @@
     <string name="backup_imported">接続 %1$d、パスワード %2$d、鍵 %3$d、設定 %4$d 件をインポート</string>
     <string name="backup_import_failed">インポートに失敗：%1$s</string>
     <string name="backup_bad_password">パスワードが違うか、ファイルが改変されています</string>
-    <string name="backup_bad_format">Twigのバックアップではありません</string>
-    <string name="backup_restart_note">すべての設定を反映するにはTwigを再起動してください</string>
+    <string name="backup_bad_format">NPloreのバックアップではありません</string>
+    <string name="backup_restart_note">すべての設定を反映するにはNPloreを再起動してください</string>
     <string name="backup_working">処理中…</string>
     <string name="backup_locked">先にマスターパスワードでロック解除してください</string>
     <string name="picker_hint_dir">選択するフォルダーを開き、「%1$s」をタップしてください</string>
@@ -916,7 +919,7 @@
     <string name="backup_exported_at">%1$s にエクスポートしました</string>
     <string name="action_lock">ロック</string>
     <string name="action_exit">終了</string>
-    <string name="exit_title">Twigを終了</string>
+    <string name="exit_title">NPloreを終了</string>
     <string name="exit_note">次の処理を停止します：</string>
     <string name="exit_running_music">再生中：%1$s</string>
     <string name="exit_running_share">Wi-Fi共有中</string>
@@ -929,7 +932,12 @@
         <item quantity="other">ターミナルセッション %1$d 件</item>
     </plurals>
     <string name="settings_section_about">このアプリについて</string>
-    <string name="settings_about">Twigについて</string>
+    <string name="about_version_label">バージョン</string>
+    <string name="about_license_label">ライセンス</string>
+    <string name="about_fork_statement">NPlore は Twig を基にカスタマイズしたバージョンです</string>
+    <string name="about_twig_project">Twig プロジェクト:</string>
+    <string name="about_nplore_project">NPlore プロジェクト:</string>
+    <string name="settings_about">NPloreについて</string>
     <string name="about_version">バージョン %1$s（%2$d）</string>
     <string name="about_body">%1$s\nライセンス：GPL-3.0-only\n\nソースコード・問題報告・リリース：\n%2$s</string>
     <string name="about_open">プロジェクトページ</string>
@@ -1010,7 +1018,7 @@
     <string name="website_debug">ウェブのデバッグ</string>
     <string name="website_debug_console">コンソール</string>
     <string name="website_debug_pc">パソコンでデバッグ（今回のみ）</string>
-    <string name="website_debug_pc_help">スマートフォンの USB デバッグを有効にし、信頼できるパソコンに接続してください。パソコンの Chrome で chrome://inspect/#devices を開き、Inspect を選択します。\n\nTwig のすべての WebView に適用されます。ウェブサイト画面を離れると自動的に無効になります。</string>
+    <string name="website_debug_pc_help">スマートフォンの USB デバッグを有効にし、信頼できるパソコンに接続してください。パソコンの Chrome で chrome://inspect/#devices を開き、Inspect を選択します。\n\nNPlore のすべての WebView に適用されます。ウェブサイト画面を離れると自動的に無効になります。</string>
     <string name="website_debug_js_input">現在のページで実行する JavaScript</string>
     <string name="website_debug_css_input">このサイトでプレビューする CSS</string>
     <string name="website_debug_run">実行</string>
@@ -1020,7 +1028,7 @@
     <string name="website_debug_console_empty">ページのログ、エラー、JavaScript の結果が表示されます。Script タブでコードを実行できます。</string>
     <string name="website_debug_style_scope">CSS プレビューは保存したサイトと同じオリジンにのみ適用されます。</string>
     <string name="website_debug_pc_forced">パソコンでデバッグ：システムで強制有効</string>
-    <string name="website_debug_pc_forced_help">Android のビルドタイプは %1$s です。WebView がウェブデバッグを強制的に有効にするため、Twig から無効にはできません。\n\nUSB デバッグとパソコンの Chrome の chrome://inspect/#devices で接続できます。</string>
+    <string name="website_debug_pc_forced_help">Android のビルドタイプは %1$s です。WebView がウェブデバッグを強制的に有効にするため、NPlore から無効にはできません。\n\nUSB デバッグとパソコンの Chrome の chrome://inspect/#devices で接続できます。</string>
     <string name="website_debug_elements">要素</string>
     <string name="website_debug_pick">要素を選択</string>
     <string name="website_debug_pick_parent">親要素</string>
@@ -1079,8 +1087,8 @@
     <string name="batch_working">名前を変更中…</string>
     <string name="batch_done">%d 項目の名前を変更しました</string>
     <string name="batch_failed">%1$d 項目を変更後に停止：%2$s</string>
-    <string name="twig_shortcut">Twig ショートカット</string>
-    <string name="twig_command_shortcut">Twig コマンドショートカット</string>
+    <string name="twig_shortcut">NPlore ショートカット</string>
+    <string name="twig_command_shortcut">NPlore コマンドショートカット</string>
     <string name="shortcut_pick_node">フォルダ、ファイル、ウェブサイトを選択して確定</string>
     <string name="shortcut_pick_command">ローカルフォルダまたは SSH（SFTP）の場所を選択</string>
     <string name="cmd_use_privileged">特権セッションを使用（%1$s）</string>
@@ -1162,7 +1170,7 @@
     <string name="settings_completion_vibration">完了時に振動</string>
     <string name="settings_completion_vibration_desc">コピー、移動、削除、圧縮、展開に適用</string>
     <string name="settings_foreground_completion">フォアグラウンドでの完了通知</string>
-    <string name="settings_foreground_completion_desc">Twig の使用中も完了を通知します。バックグラウンドや画面ロック中は常に通知します。</string>
+    <string name="settings_foreground_completion_desc">NPlore の使用中も完了を通知します。バックグラウンドや画面ロック中は常に通知します。</string>
 
     <string name="settings_back_action">メイン画面の戻る操作</string>
     <string name="settings_back_close">画面を閉じる（既定）</string>
@@ -1222,7 +1230,7 @@
     <string name="player_subtitle_text_color">文字色</string>
     <string name="pdf_password">PDF のパスワード</string>
     <string name="pdf_password_retry">パスワードが正しくないか、PDF の暗号化方式に対応していません。再試行してください。</string>
-    <string name="pdf_password_unsupported">この PDF はパスワードが必要か、対応していない暗号化方式を使用しています。この Android バージョンの Twig では解除できません。他の PDF アプリをお試しください。</string>
+    <string name="pdf_password_unsupported">この PDF はパスワードが必要か、対応していない暗号化方式を使用しています。この Android バージョンの NPlore では解除できません。他の PDF アプリをお試しください。</string>
     <string name="theme_oled">黒（OLED）</string>
     <string name="transfer_retry">未完了の項目を再試行</string>
     <string name="transfer_retry_detail">未完了の項目のみ再試行します。完了したファイルはスキップし、対応している場合は途中から転送を再開します。</string>
@@ -1310,7 +1318,7 @@
     <string name="search_engine_presets">検索エンジンを選択…</string>
     <string name="search_engine_home">検索ホームページ</string>
     <string name="search_engine_template">検索URLテンプレート</string>
-    <string name="search_engine_hint">システムのウェブ検索でTwigを選んだ場合に使用します。検索語がない場合はホームページを開き、検索文字列は {query} を置き換えます。両方のURLにHTTPまたはHTTPSが必要です。</string>
+    <string name="search_engine_hint">システムのウェブ検索でNPloreを選んだ場合に使用します。検索語がない場合はホームページを開き、検索文字列は {query} を置き換えます。両方のURLにHTTPまたはHTTPSが必要です。</string>
     <string name="search_engine_reset">既定値に戻す</string>
     <string name="search_engine_invalid_template">{query} を含むHTTP(S) URLを入力してください</string>
     <string name="website_copy_link">リンクをコピー</string>

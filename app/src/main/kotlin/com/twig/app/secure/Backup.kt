@@ -103,7 +103,7 @@ object Backup {
 
     class BadPassword : Exception("wrong password or corrupt file")
 
-    class BadFormat : Exception("not a Twig backup")
+    class BadFormat : Exception("not an NPlore backup")
 
     // ---- Export ----
 

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Twig</string>
+    <string name="app_name">NPlore</string>
     <string name="pane_left">Панель 1</string>
     <string name="pane_right">Панель 2</string>
     <string name="action_up">Вверх</string>
@@ -124,14 +124,14 @@
     <string name="pin_shortcut_unsupported">Текущий лаунчер не поддерживает закрепление ярлыков</string>
     <string name="shortcut_open_mode_title">Ярлык открывается с помощью</string>
     <string name="shortcut_open_auto">Автоматически (аналогично нажатию)</string>
-    <string name="shortcut_source_unavailable">Не удалось получить доступ к источнику этого файла; вместо этого открывается Twig</string>
+    <string name="shortcut_source_unavailable">Не удалось получить доступ к источнику этого файла; вместо этого открывается NPlore</string>
     <string name="confirm_remove_favorite">Удалить %1$s из избранного?</string>
     <string name="action_rename">Переименовать</string>
     <string name="hint_name">Имя</string>
     <string name="dialog_ok">OK</string>
     <string name="dialog_cancel">Отмена</string>
     <string name="perm_needed_title">Требуется доступ к хранилищу</string>
-    <string name="perm_needed_msg">Twig необходим "Доступ ко всем файлам" для просмотра хранилища. Пожалуйста, включите его на следующей странице настроек.</string>
+    <string name="perm_needed_msg">NPlore необходим "Доступ ко всем файлам" для просмотра хранилища. Пожалуйста, включите его на следующей странице настроек.</string>
     <string name="perm_go_settings">Перейти в настройки</string>
     <string name="empty_dir">(Пустая папка)</string>
     <string name="msg_no_selection">Ничего не выбрано</string>
@@ -259,7 +259,7 @@
     <string name="compress_overwrite">%1$s уже существует. Перезаписать?</string>
     <string name="progress_compress">Сжатие…</string>
     <string name="compress_password_hint">Пароль (опционально)</string>
-    <string name="compress_encrypt_note">AES-256; зашифрованные архивы в Twig доступны только для чтения</string>
+    <string name="compress_encrypt_note">AES-256; зашифрованные архивы в NPlore доступны только для чтения</string>
     <string name="archive_password">Пароль к архиву</string>
     <string name="archive_save_pw">Сохранить пароль</string>
     <string name="archive_wrong_pw">Неверный пароль</string>
@@ -391,6 +391,7 @@
     <string name="settings_clear_open_defaults">Забыть запомненные приложения</string>
     <string name="settings_open_defaults_count">Запомнено расширений: %1$d</string>
     <string name="viewer_theme">Цветовая схема</string>
+    <string name="viewer_long_line_nowrap">В файле очень длинная строка — перенос строк отключён.</string>
     <string name="viewer_wrap">Перенос слов</string>
     <string name="viewer_line_numbers">Номера строк</string>
     <string name="viewer_search">Поиск</string>
@@ -501,7 +502,7 @@
     <string name="install_no_apk">В этом пакете нет apk</string>
     <string name="install_failed">Установка не удалась: %1$s</string>
     <string name="install_done">Установлено</string>
-    <string name="install_need_permission">Для установки пакета приложений требуется разрешение Twig на \"установку неизвестных приложений\".</string>
+    <string name="install_need_permission">Для установки пакета приложений требуется разрешение NPlore на \"установку неизвестных приложений\".</string>
     <string name="install_settings">Перейти в настройки</string>
     <string name="capacity_format">%1$s свободно / %2$s всего</string>
     <string name="action_add_smb">Добавить SMB сервер…</string>
@@ -536,6 +537,8 @@
     <string name="settings_bold_folders_desc">Полужирным выделяются только папки, имена файлов не меняются.</string>
     <string name="settings_section_appearance">Внешний вид</string>
     <string name="settings_section_layout">Макет</string>
+    <string name="settings_section_launcher">Меню значка приложения</string>
+    <string name="settings_launcher_shortcut_desc">Показывать этот пункт при долгом нажатии на значок приложения</string>
     <string name="settings_section_list">Содержимое списка</string>
     <string name="settings_section_grid_thumbs">Сетка и миниатюры</string>
     <string name="settings_section_actions">Действия и отклик</string>
@@ -828,9 +831,9 @@
     <string name="share_failed">Не удалось начать шаринг: %s</string>
     <string name="share_notif_title">Шаринг в %s</string>
     <string name="share_notif_text">%1$s · %2$s</string>
-    <string name="share_scan">Поиск устройств с Twig</string>
+    <string name="share_scan">Поиск устройств с NPlore</string>
     <string name="share_scanning">Поиск устройств в локальной сети…</string>
-    <string name="share_scan_none">В этой сети нет устройств с Twig, осуществляющих обмен данными.</string>
+    <string name="share_scan_none">В этой сети нет устройств с NPlore, осуществляющих обмен данными.</string>
     <string name="share_scan_found">Устройства найдены</string>
     <string name="share_scan_added">Добавлено %s</string>
 
@@ -910,7 +913,7 @@
     <string name="master_pw_new">Новый пароль</string>
     <string name="master_pw_repeat">Повторите пароль</string>
     <string name="master_pw_current">Текущий пароль</string>
-    <string name="master_pw_unlock_title">Разблокировать Twig</string>
+    <string name="master_pw_unlock_title">Разблокировать NPlore</string>
     <string name="master_pw_unlock_note">Введите главный пароль, чтобы использовать сохранённые пароли к серверам.</string>
     <string name="master_pw_mismatch">Эти две записи не совпадают</string>
     <string name="master_pw_too_short">Используйте не менее 6 символов</string>
@@ -939,8 +942,8 @@
     <string name="backup_imported">Импортировано %1$d подключений, %2$d паролей, %3$d ключей, %4$d настроек</string>
     <string name="backup_import_failed">Импорт не удался: %1$s</string>
     <string name="backup_bad_password">Неверный пароль или файл был изменён</string>
-    <string name="backup_bad_format">Это не файл резервной копии Twig</string>
-    <string name="backup_restart_note">Перезапустите Twig, чтобы все настройки вступили в силу.</string>
+    <string name="backup_bad_format">Это не файл резервной копии NPlore</string>
+    <string name="backup_restart_note">Перезапустите NPlore, чтобы все настройки вступили в силу.</string>
     <string name="backup_working">Работаем…</string>
     <string name="backup_locked">Сначала разблокируйте с помощью главного пароля</string>
     <string name="picker_hint_dir">Откройте нужную папку, затем нажмите «%1$s»</string>
@@ -949,7 +952,7 @@
     <string name="backup_exported_at">Экспортировано в %1$s</string>
     <string name="action_lock">Блокировка</string>
     <string name="action_exit">Выход</string>
-    <string name="exit_title">Выйти из Twig</string>
+    <string name="exit_title">Выйти из NPlore</string>
     <string name="exit_note">Это будет остановлено:</string>
     <string name="exit_running_music">Играет: %1$s</string>
     <string name="exit_running_share">Wi-Fi шаринг включён</string>
@@ -965,7 +968,12 @@
 
     <!-- About -->
     <string name="settings_section_about">О приложении</string>
-    <string name="settings_about">О Twig</string>
+    <string name="about_version_label">Версия</string>
+    <string name="about_license_label">Лицензия</string>
+    <string name="about_fork_statement">NPlore — настроенная версия на основе Twig</string>
+    <string name="about_twig_project">Проект Twig:</string>
+    <string name="about_nplore_project">Проект NPlore:</string>
+    <string name="settings_about">О NPlore</string>
     <string name="about_version">Версия: %1$s (%2$d)</string>
     <string name="about_body">%1$s\nЛицензия: GPL-3.0-only\n\nИсходный код, вопросы и релизы:\n%2$s</string>
     <string name="about_open">Перейти</string>
@@ -1044,7 +1052,7 @@
     <string name="website_debug">Отладка страницы</string>
     <string name="website_debug_console">Консоль</string>
     <string name="website_debug_pc">Отладка с компьютера (сеанс)</string>
-    <string name="website_debug_pc_help">Включите отладку USB на телефоне и подключите его к доверенному компьютеру. Откройте chrome://inspect/#devices в Chrome на компьютере и выберите Inspect.\n\nПереключатель влияет на все WebView Twig и выключается при выходе из экранов сайтов.</string>
+    <string name="website_debug_pc_help">Включите отладку USB на телефоне и подключите его к доверенному компьютеру. Откройте chrome://inspect/#devices в Chrome на компьютере и выберите Inspect.\n\nПереключатель влияет на все WebView NPlore и выключается при выходе из экранов сайтов.</string>
     <string name="website_debug_js_input">JavaScript для выполнения на текущей странице</string>
     <string name="website_debug_css_input">CSS для просмотра на этом сайте</string>
     <string name="website_debug_run">Выполнить</string>
@@ -1054,7 +1062,7 @@
     <string name="website_debug_console_empty">Здесь отображаются журналы, ошибки и результаты JavaScript. Выполняйте код на вкладке Script.</string>
     <string name="website_debug_style_scope">Предпросмотр CSS применяется только к источнику сохранённого сайта.</string>
     <string name="website_debug_pc_forced">Отладка с компьютера: включена системой</string>
-    <string name="website_debug_pc_forced_help">Тип сборки Android: %1$s. WebView принудительно включает веб-отладку и не позволяет Twig отключить её.\n\nПодключайтесь через отладку USB и chrome://inspect/#devices в Chrome на компьютере.</string>
+    <string name="website_debug_pc_forced_help">Тип сборки Android: %1$s. WebView принудительно включает веб-отладку и не позволяет NPlore отключить её.\n\nПодключайтесь через отладку USB и chrome://inspect/#devices в Chrome на компьютере.</string>
     <string name="website_debug_elements">Элементы</string>
     <string name="website_debug_pick">Выбрать элемент</string>
     <string name="website_debug_pick_parent">Родитель</string>
@@ -1108,8 +1116,8 @@
     <string name="batch_working">Переименование…</string>
     <string name="batch_done">Переименовано: %d</string>
     <string name="batch_failed">Переименовано: %1$d. Остановлено: %2$s</string>
-    <string name="twig_shortcut">Ярлык Twig</string>
-    <string name="twig_command_shortcut">Ярлык команды Twig</string>
+    <string name="twig_shortcut">Ярлык NPlore</string>
+    <string name="twig_command_shortcut">Ярлык команды NPlore</string>
     <string name="shortcut_pick_node">Выберите папку, файл или сайт и подтвердите</string>
     <string name="shortcut_pick_command">Выберите локальную папку или SSH (SFTP)</string>
     <string name="cmd_use_privileged">Использовать привилегированный сеанс (%1$s)</string>
@@ -1197,8 +1205,8 @@
     <string name="settings_operation_notifications">Оповещения об операциях</string>
     <string name="settings_completion_vibration">Вибрация по завершении</string>
     <string name="settings_completion_vibration_desc">Копирования, перемещения, удаления, упаковки и распаковки</string>
-    <string name="settings_foreground_completion">Уведомления при открытом Twig</string>
-    <string name="settings_foreground_completion_desc">Уведомлять также во время работы в Twig. В фоне и при заблокированном экране - уведомлять всегда.</string>
+    <string name="settings_foreground_completion">Уведомления при открытом NPlore</string>
+    <string name="settings_foreground_completion_desc">Уведомлять также во время работы в NPlore. В фоне и при заблокированном экране - уведомлять всегда.</string>
 
     <string name="settings_back_action">Кнопка «Назад» на главном экране</string>
     <string name="settings_back_close">Закрыть экран (по умолчанию)</string>
@@ -1258,7 +1266,7 @@
     <string name="player_subtitle_text_color">Цвет текста</string>
     <string name="pdf_password">Пароль PDF</string>
     <string name="pdf_password_retry">Пароль не принят или шифрование PDF не поддерживается. Повторите попытку.</string>
-    <string name="pdf_password_unsupported">Этот PDF требует пароль или использует неподдерживаемое шифрование. В этой версии Android Twig не может его разблокировать. Попробуйте другое приложение для PDF.</string>
+    <string name="pdf_password_unsupported">Этот PDF требует пароль или использует неподдерживаемое шифрование. В этой версии Android NPlore не может его разблокировать. Попробуйте другое приложение для PDF.</string>
     <string name="theme_oled">Чёрная (OLED)</string>
     <string name="transfer_retry">Повторить незавершённые операции</string>
     <string name="transfer_retry_detail">Повторяются только незавершённые операции. Готовые файлы пропускаются; частично записанные продолжаются, если это поддерживается.</string>
@@ -1346,7 +1354,7 @@
     <string name="search_engine_presets">Выбрать поисковую систему…</string>
     <string name="search_engine_home">Стартовая страница поиска</string>
     <string name="search_engine_template">Шаблон URL поиска</string>
-    <string name="search_engine_hint">Используется при выборе Twig для системного веб-поиска. Пустой запрос открывает стартовую страницу; текст поиска заменяет {query}. Оба адреса должны использовать HTTP или HTTPS.</string>
+    <string name="search_engine_hint">Используется при выборе NPlore для системного веб-поиска. Пустой запрос открывает стартовую страницу; текст поиска заменяет {query}. Оба адреса должны использовать HTTP или HTTPS.</string>
     <string name="search_engine_reset">Восстановить по умолчанию</string>
     <string name="search_engine_invalid_template">Введите HTTP(S) URL, содержащий {query}</string>
     <string name="website_copy_link">Копировать ссылку</string>

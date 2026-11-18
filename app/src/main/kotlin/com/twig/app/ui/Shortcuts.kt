@@ -7,6 +7,7 @@ import android.util.Log
 import android.widget.Toast
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
+import com.twig.app.Prefs
 import com.twig.app.R
 
 /**
@@ -48,6 +49,10 @@ object Shortcuts {
      */
     private const val ID_MUSIC = "open_music"
     private const val ID_TERMINAL = "open_terminal"
+
+    /** Preference ids for "does this entry appear in the launcher menu"; see [Prefs.launcherShortcut]. */
+    private const val PREF_MUSIC = "music"
+    private const val PREF_TERMINAL = "terminal"
 
     fun pinMusic(act: Activity) {
         if (!ShortcutManagerCompat.isRequestPinShortcutSupported(act)) {
@@ -92,12 +97,18 @@ object Shortcuts {
                 Intent(act, TerminalActivity::class.java).setAction(Intent.ACTION_VIEW),
             )
             .build()
+        // Which entries the menu offers is a user choice (Settings → 桌面图标菜单). Both
+        // default on, matching the pre-configurable menu. An empty list is valid: it clears
+        // the long-press menu without touching the app icon or any existing pinned shortcut.
+        val enabled = ArrayList<ShortcutInfoCompat>(2)
+        if (Prefs.launcherShortcut(act, PREF_MUSIC)) enabled += music
+        if (Prefs.launcherShortcut(act, PREF_TERMINAL)) enabled += terminal
         // ★ Never swallow this silently: a failed publish and "never called at all" look
         // identical on the desktop (an empty menu), and every precondition of this call is
         // reported as an IllegalArgumentException — throwing it away discards the only
         // clue there is (same lesson as the terminal resize).
         try {
-            ShortcutManagerCompat.setDynamicShortcuts(act, listOf(music, terminal))
+            ShortcutManagerCompat.setDynamicShortcuts(act, enabled)
         } catch (e: Exception) {
             Log.w("TwigShortcuts", "publish failed", e)
         }

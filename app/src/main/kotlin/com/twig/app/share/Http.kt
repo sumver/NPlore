@@ -116,7 +116,7 @@ class HttpResponder(private val out: OutputStream) {
         val sb = StringBuilder(256)
         sb.append("HTTP/1.1 ").append(code).append(' ').append(reason(code)).append("\r\n")
         sb.append("Date: ").append(httpDate(System.currentTimeMillis())).append("\r\n")
-        sb.append("Server: Twig\r\n")
+        sb.append("Server: NPlore\r\n")
         if (contentType != null) sb.append("Content-Type: ").append(contentType).append("\r\n")
         if (length >= 0) sb.append("Content-Length: ").append(length).append("\r\n")
         // For large file downloads the client needs to show progress and resume
@@ -295,7 +295,7 @@ class HttpServer(
                 } else if (auth != null && !auth.accepts(req.header("authorization"))) {
                     res.send(
                         401, "text/plain; charset=utf-8", "Unauthorized".toByteArray(),
-                        listOf("WWW-Authenticate: Basic realm=\"Twig\", charset=\"UTF-8\""),
+                        listOf("WWW-Authenticate: Basic realm=\"NPlore\", charset=\"UTF-8\""),
                     )
                 } else {
                     handler.handle(req, res)

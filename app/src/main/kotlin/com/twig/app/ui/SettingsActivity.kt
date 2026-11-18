@@ -49,7 +49,11 @@ class SettingsActivity : TwigActivity() {
     private class Dep(val row: View, val tag: TextView, val parent: () -> Boolean)
     private val deps = ArrayList<Dep>()
 
-    // The whole companion is no longer private: PROJECT_URL must be readable by tests (the other two stay private).
+    /**
+     * Upstream and fork homepages. Constants rather than string resources: both URLs are
+     * identical in every language, so translating them would only create busywork.
+     * The fork's own address is the one this build's source is published at.
+     */
     internal companion object {
         /** Shizuku authorisation request code; this page only requests once, any value works. */
         private const val SHIZUKU_REQ = 4001
@@ -57,13 +61,14 @@ class SettingsActivity : TwigActivity() {
         /** Same tag as Privileged, `adb logcat -s twig-priv` shows the entire chain at once. */
         private const val PRIV_TAG = "twig-priv"
 
+        const val TWIG_PROJECT_URL = "https://github.com/dev2ex/twig"
+
         /**
-         * Project homepage. As a constant rather than a string resource: the URL is
-         * identical in both languages, putting it in strings.xml would only add a
-         * "needs translation but cannot be translated" entry (and updating the value
-         * requires editing two copies).
+         * Deliberately empty for now: the fork has no public repository yet, so the About
+         * dialog shows the label with no address and no copy button. Fill this in when the
+         * repository goes public — nothing else needs to change.
          */
-        const val PROJECT_URL = "https://github.com/dev2ex/twig"
+        const val NPLORE_PROJECT_URL = ""
     }
 
     /** Terminal font import: after copying into the app's private directory, the entire page rebuilds and the subtitle updates. */
@@ -253,6 +258,20 @@ class SettingsActivity : TwigActivity() {
             getString(R.string.settings_show_music_entry), getString(R.string.settings_show_entry_desc),
             get = { Prefs.showMusicEntry(this) },
             set = { Prefs.setShowMusicEntry(this, it) },
+        )
+
+        section(getString(R.string.settings_section_launcher))
+        // Which entries hang off the launcher's long-press app-icon menu (dynamic shortcuts).
+        // Separate from the toolbar-entry switches above: different surfaces, different wishes.
+        switchRow(
+            getString(R.string.music_menu), getString(R.string.settings_launcher_shortcut_desc),
+            get = { Prefs.launcherShortcut(this, "music") },
+            set = { Prefs.setLauncherShortcut(this, "music", it) },
+        )
+        switchRow(
+            getString(R.string.shortcut_terminal), getString(R.string.settings_launcher_shortcut_desc),
+            get = { Prefs.launcherShortcut(this, "terminal") },
+            set = { Prefs.setLauncherShortcut(this, "terminal", it) },
         )
 
         section(getString(R.string.settings_section_list))

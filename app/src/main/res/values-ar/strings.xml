@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Twig</string>
+    <string name="app_name">NPlore</string>
     <string name="pane_left">اللوحة 1</string>
     <string name="pane_right">اللوحة 2</string>
     <string name="action_up">لأعلى</string>
@@ -122,14 +122,14 @@
     <string name="pin_shortcut_unsupported">المشغل الحالي لا يدعم تثبيت الاختصارات</string>
     <string name="shortcut_open_mode_title">فتح الاختصار باستخدام</string>
     <string name="shortcut_open_auto">تلقائي (مثل الضغط عليه)</string>
-    <string name="shortcut_source_unavailable">تعذر الوصول إلى مصدر الملف؛ سيتم فتح Twig</string>
+    <string name="shortcut_source_unavailable">تعذر الوصول إلى مصدر الملف؛ سيتم فتح NPlore</string>
     <string name="confirm_remove_favorite">إزالة %1$s من المفضلة؟</string>
     <string name="action_rename">إعادة تسمية</string>
     <string name="hint_name">الاسم</string>
     <string name="dialog_ok">موافق</string>
     <string name="dialog_cancel">إلغاء</string>
     <string name="perm_needed_title">يلزم الوصول إلى التخزين</string>
-    <string name="perm_needed_msg">يحتاج Twig إلى إذن الوصول إلى جميع الملفات لتصفح التخزين. فعّله في صفحة الإعدادات التالية.</string>
+    <string name="perm_needed_msg">يحتاج NPlore إلى إذن الوصول إلى جميع الملفات لتصفح التخزين. فعّله في صفحة الإعدادات التالية.</string>
     <string name="perm_go_settings">فتح الإعدادات</string>
     <string name="empty_dir">(مجلد فارغ)</string>
     <string name="msg_no_selection">لا شيء محدد</string>
@@ -254,7 +254,7 @@
     <string name="compress_overwrite">%1$s موجود بالفعل. استبداله؟</string>
     <string name="progress_compress">جارٍ الضغط…</string>
     <string name="compress_password_hint">كلمة المرور (اختياري)</string>
-    <string name="compress_encrypt_note">AES-256؛ الأرشيفات المشفرة للقراءة فقط في Twig</string>
+    <string name="compress_encrypt_note">AES-256؛ الأرشيفات المشفرة للقراءة فقط في NPlore</string>
     <string name="archive_password">كلمة مرور الأرشيف</string>
     <string name="archive_save_pw">حفظ كلمة المرور</string>
     <string name="archive_wrong_pw">كلمة مرور خاطئة</string>
@@ -385,6 +385,7 @@
     <string name="settings_clear_open_defaults">حذف التطبيقات المحفوظة</string>
     <string name="settings_open_defaults_count">تم حفظ %1$d امتدادًا</string>
     <string name="viewer_theme">نظام الألوان</string>
+    <string name="viewer_long_line_nowrap">يحتوي هذا الملف على سطر طويل جدًا؛ تم إيقاف التفاف النص له.</string>
     <string name="viewer_wrap">التفاف النص</string>
     <string name="viewer_line_numbers">أرقام الأسطر</string>
     <string name="viewer_search">بحث</string>
@@ -486,7 +487,7 @@
     <string name="install_no_apk">لا يوجد APK داخل الحزمة</string>
     <string name="install_failed">فشل التثبيت: %1$s</string>
     <string name="install_done">المثبتة</string>
-    <string name="install_need_permission">تثبيت الحزمة يتطلب إذن تثبيت التطبيقات غير المعروفة لـ Twig.</string>
+    <string name="install_need_permission">تثبيت الحزمة يتطلب إذن تثبيت التطبيقات غير المعروفة لـ NPlore.</string>
     <string name="install_settings">فتح الإعدادات</string>
     <string name="capacity_format">%1$s متاح / %2$s إجمالي</string>
     <string name="action_add_smb">إضافة خادم SMB…</string>
@@ -519,6 +520,8 @@
     <string name="settings_bold_folders_desc">تُعرض أسماء المجلدات فقط بالخط العريض، وتظل أسماء الملفات كما هي.</string>
     <string name="settings_section_appearance">المظهر</string>
     <string name="settings_section_layout">التخطيط</string>
+    <string name="settings_section_launcher">قائمة أيقونة التطبيق</string>
+    <string name="settings_launcher_shortcut_desc">إظهار هذا الإدخال عند الضغط مطولًا على أيقونة التطبيق</string>
     <string name="settings_section_list">محتوى القائمة</string>
     <string name="settings_section_grid_thumbs">الشبكة والمصغرات</string>
     <string name="settings_section_actions">الإجراءات والتنبيهات</string>
@@ -799,9 +802,9 @@
     <string name="share_failed">تعذر بدء المشاركة: %s</string>
     <string name="share_notif_title">مشاركة على %s</string>
     <string name="share_notif_text">%1$s · %2$s</string>
-    <string name="share_scan">البحث عن أجهزة Twig</string>
+    <string name="share_scan">البحث عن أجهزة NPlore</string>
     <string name="share_scanning">جارٍ البحث عن أجهزة في الشبكة المحلية…</string>
-    <string name="share_scan_none">لا يوجد جهاز Twig يشارك على هذه الشبكة.</string>
+    <string name="share_scan_none">لا يوجد جهاز NPlore يشارك على هذه الشبكة.</string>
     <string name="share_scan_found">الأجهزة المكتشفة</string>
     <string name="share_scan_added">تمت إضافة %s</string>
     <string name="share_web_sources">كل المصادر</string>
@@ -877,7 +880,7 @@
     <string name="master_pw_new">كلمة مرور جديدة</string>
     <string name="master_pw_repeat">تكرار كلمة المرور</string>
     <string name="master_pw_current">كلمة المرور الحالية</string>
-    <string name="master_pw_unlock_title">فتح قفل Twig</string>
+    <string name="master_pw_unlock_title">فتح قفل NPlore</string>
     <string name="master_pw_unlock_note">أدخل كلمة المرور الرئيسية لاستخدام كلمات مرور الخوادم المحفوظة.</string>
     <string name="master_pw_mismatch">الإدخالان غير متطابقين</string>
     <string name="master_pw_too_short">استخدم 6 أحرف على الأقل</string>
@@ -906,8 +909,8 @@
     <string name="backup_imported">تم استيراد %1$d اتصال و%2$d كلمة مرور و%3$d مفتاح و%4$d إعداد</string>
     <string name="backup_import_failed">فشل الاستيراد: %1$s</string>
     <string name="backup_bad_password">كلمة مرور خاطئة أو الملف معدّل</string>
-    <string name="backup_bad_format">ليس ملف نسخ احتياطي لـ Twig</string>
-    <string name="backup_restart_note">أعد تشغيل Twig لتطبيق كل الإعدادات.</string>
+    <string name="backup_bad_format">ليس ملف نسخ احتياطي لـ NPlore</string>
+    <string name="backup_restart_note">أعد تشغيل NPlore لتطبيق كل الإعدادات.</string>
     <string name="backup_working">جارٍ العمل…</string>
     <string name="backup_locked">افتح القفل بكلمة المرور الرئيسية أولا</string>
     <string name="picker_hint_dir">افتح المجلد الذي تريد تحديده، ثم اضغط على %1$s</string>
@@ -916,7 +919,7 @@
     <string name="backup_exported_at">تم التصدير إلى %1$s</string>
     <string name="action_lock">قفل</string>
     <string name="action_exit">خروج</string>
-    <string name="exit_title">الخروج من Twig</string>
+    <string name="exit_title">الخروج من NPlore</string>
     <string name="exit_note">سيتم إيقاف التالي:</string>
     <string name="exit_running_music">تشغيل: %1$s</string>
     <string name="exit_running_share">مشاركة Wi-Fi مفعلة</string>
@@ -933,7 +936,12 @@
         <item quantity="other">%1$d جلسة طرفية</item>
     </plurals>
     <string name="settings_section_about">حول</string>
-    <string name="settings_about">حول Twig</string>
+    <string name="about_version_label">الإصدار</string>
+    <string name="about_license_label">الترخيص</string>
+    <string name="about_fork_statement">NPlore إصدار مخصص مبني على Twig</string>
+    <string name="about_twig_project">مشروع Twig:</string>
+    <string name="about_nplore_project">مشروع NPlore:</string>
+    <string name="settings_about">حول NPlore</string>
     <string name="about_version">الإصدار %1$s (%2$d)</string>
     <string name="about_body">%1$s\nالترخيص: GPL-3.0-only\n\nالشيفرة والمشكلات والإصدارات:\n%2$s</string>
     <string name="about_open">صفحة المشروع</string>
@@ -1014,7 +1022,7 @@
     <string name="website_debug">تصحيح أخطاء الويب</string>
     <string name="website_debug_console">وحدة التحكم</string>
     <string name="website_debug_pc">تصحيح عبر الكمبيوتر (الجلسة)</string>
-    <string name="website_debug_pc_help">فعّل تصحيح USB على الهاتف وصله بكمبيوتر موثوق. افتح chrome://inspect/#devices في Chrome على الكمبيوتر واختر Inspect.\n\nيؤثر المفتاح على جميع WebView في Twig، ويتوقف تلقائيًا عند مغادرة شاشات المواقع.</string>
+    <string name="website_debug_pc_help">فعّل تصحيح USB على الهاتف وصله بكمبيوتر موثوق. افتح chrome://inspect/#devices في Chrome على الكمبيوتر واختر Inspect.\n\nيؤثر المفتاح على جميع WebView في NPlore، ويتوقف تلقائيًا عند مغادرة شاشات المواقع.</string>
     <string name="website_debug_js_input">JavaScript للتنفيذ في الصفحة الحالية</string>
     <string name="website_debug_css_input">CSS لمعاينته في هذا الموقع</string>
     <string name="website_debug_run">تشغيل</string>
@@ -1024,7 +1032,7 @@
     <string name="website_debug_console_empty">تظهر سجلات الصفحة والأخطاء ونتائج JavaScript هنا. استخدم علامة Script لتشغيل الشيفرة.</string>
     <string name="website_debug_style_scope">تطبق معاينة CSS فقط على أصل الموقع المحفوظ.</string>
     <string name="website_debug_pc_forced">تصحيح الكمبيوتر: مفروض من النظام</string>
-    <string name="website_debug_pc_forced_help">نوع بناء Android هو %1$s. يفرض WebView تصحيح الويب ولا يسمح لـ Twig بتعطيله.\n\nاتصل عبر تصحيح USB وchrome://inspect/#devices في Chrome على الكمبيوتر.</string>
+    <string name="website_debug_pc_forced_help">نوع بناء Android هو %1$s. يفرض WebView تصحيح الويب ولا يسمح لـ NPlore بتعطيله.\n\nاتصل عبر تصحيح USB وchrome://inspect/#devices في Chrome على الكمبيوتر.</string>
     <string name="website_debug_elements">العناصر</string>
     <string name="website_debug_pick">اختيار عنصر</string>
     <string name="website_debug_pick_parent">العنصر الأب</string>
@@ -1083,8 +1091,8 @@
     <string name="batch_working">جارٍ تغيير الأسماء…</string>
     <string name="batch_done">تمت إعادة تسمية %d عناصر</string>
     <string name="batch_failed">تمت إعادة تسمية %1$d عناصر. توقف: %2$s</string>
-    <string name="twig_shortcut">اختصار Twig</string>
-    <string name="twig_command_shortcut">اختصار أمر Twig</string>
+    <string name="twig_shortcut">اختصار NPlore</string>
+    <string name="twig_command_shortcut">اختصار أمر NPlore</string>
     <string name="shortcut_pick_node">اختر مجلدًا أو ملفًا أو موقعًا ثم أكّد</string>
     <string name="shortcut_pick_command">اختر مجلدًا محليًا أو موقع SSH (SFTP)</string>
     <string name="cmd_use_privileged">استخدام جلسة مميزة (%1$s)</string>
@@ -1166,7 +1174,7 @@
     <string name="settings_completion_vibration">الاهتزاز عند الانتهاء</string>
     <string name="settings_completion_vibration_desc">النسخ والنقل والحذف وضغط الأرشيفات واستخراجها</string>
     <string name="settings_foreground_completion">إشعارات الاكتمال أثناء استخدام التطبيق</string>
-    <string name="settings_foreground_completion_desc">الإشعار أيضًا أثناء استخدام Twig. الإشعار دائمًا في الخلفية وعند قفل الشاشة.</string>
+    <string name="settings_foreground_completion_desc">الإشعار أيضًا أثناء استخدام NPlore. الإشعار دائمًا في الخلفية وعند قفل الشاشة.</string>
 
     <string name="settings_back_action">زر الرجوع في الشاشة الرئيسية</string>
     <string name="settings_back_close">إغلاق الشاشة (الافتراضي)</string>
@@ -1226,7 +1234,7 @@
     <string name="player_subtitle_text_color">لون النص</string>
     <string name="pdf_password">كلمة مرور PDF</string>
     <string name="pdf_password_retry">لم تُقبل كلمة المرور، أو أن الملف يستخدم تشفيرًا غير مدعوم. حاول مجددًا.</string>
-    <string name="pdf_password_unsupported">يتطلب هذا الملف كلمة مرور أو يستخدم تشفيرًا غير مدعوم. لا يستطيع إصدار Android هذا فتحه في Twig. جرّب تطبيق PDF آخر.</string>
+    <string name="pdf_password_unsupported">يتطلب هذا الملف كلمة مرور أو يستخدم تشفيرًا غير مدعوم. لا يستطيع إصدار Android هذا فتحه في NPlore. جرّب تطبيق PDF آخر.</string>
     <string name="theme_oled">أسود (OLED)</string>
     <string name="transfer_retry">إعادة محاولة العناصر غير المكتملة</string>
     <string name="transfer_retry_detail">تُعاد محاولة العناصر غير المكتملة فقط. تُتخطى الملفات المكتملة ويُستأنف نقل الملفات الجزئية عند دعم ذلك.</string>
@@ -1314,7 +1322,7 @@
     <string name="search_engine_presets">اختيار محرك بحث…</string>
     <string name="search_engine_home">صفحة البحث الرئيسية</string>
     <string name="search_engine_template">قالب رابط البحث</string>
-    <string name="search_engine_hint">يُستخدم عند اختيار Twig لبحث الويب في النظام. يفتح الاستعلام الفارغ الصفحة الرئيسية؛ ويحل نص البحث محل {query}. يجب أن يستخدم العنوانان HTTP أو HTTPS.</string>
+    <string name="search_engine_hint">يُستخدم عند اختيار NPlore لبحث الويب في النظام. يفتح الاستعلام الفارغ الصفحة الرئيسية؛ ويحل نص البحث محل {query}. يجب أن يستخدم العنوانان HTTP أو HTTPS.</string>
     <string name="search_engine_reset">استعادة الافتراضي</string>
     <string name="search_engine_invalid_template">أدخل رابط HTTP(S) يحتوي على {query}</string>
     <string name="website_copy_link">نسخ الرابط</string>

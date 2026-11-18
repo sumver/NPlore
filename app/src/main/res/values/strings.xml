@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Twig</string>
+    <string name="app_name">NPlore</string>
     <string name="pane_left">Pane 1</string>
     <string name="pane_right">Pane 2</string>
     <string name="action_up">Up</string>
@@ -124,14 +124,14 @@
     <string name="pin_shortcut_unsupported">Current launcher doesn\'t support pinning shortcuts</string>
     <string name="shortcut_open_mode_title">Shortcut opens with</string>
     <string name="shortcut_open_auto">Automatic (same as tapping it)</string>
-    <string name="shortcut_source_unavailable">Couldn\'t reach this file\'s source; opening Twig instead</string>
+    <string name="shortcut_source_unavailable">Couldn\'t reach this file\'s source; opening NPlore instead</string>
     <string name="confirm_remove_favorite">Remove %1$s from favorites?</string>
     <string name="action_rename">Rename</string>
     <string name="hint_name">Name</string>
     <string name="dialog_ok">OK</string>
     <string name="dialog_cancel">Cancel</string>
     <string name="perm_needed_title">Storage access needed</string>
-    <string name="perm_needed_msg">Twig needs "All files access" to browse storage. Please enable it on the settings page that follows.</string>
+    <string name="perm_needed_msg">NPlore needs "All files access" to browse storage. Please enable it on the settings page that follows.</string>
     <string name="perm_go_settings">Go to settings</string>
     <string name="empty_dir">(Empty folder)</string>
     <string name="msg_no_selection">Nothing selected</string>
@@ -276,7 +276,7 @@
     <string name="compress_overwrite">%1$s already exists. Overwrite?</string>
     <string name="progress_compress">Compressing…</string>
     <string name="compress_password_hint">Password (optional)</string>
-    <string name="compress_encrypt_note">AES-256; encrypted archives are read-only in Twig</string>
+    <string name="compress_encrypt_note">AES-256; encrypted archives are read-only in NPlore</string>
     <string name="archive_password">Archive password</string>
     <string name="archive_save_pw">Save password</string>
     <string name="archive_wrong_pw">Wrong password</string>
@@ -409,6 +409,7 @@
     <string name="settings_clear_open_defaults">Clear remembered apps</string>
     <string name="settings_open_defaults_count">%1$d extension(s) remembered</string>
     <string name="viewer_theme">Color scheme</string>
+    <string name="viewer_long_line_nowrap">A very long line in this file; word wrap is off for it.</string>
     <string name="viewer_wrap">Word wrap</string>
     <string name="viewer_line_numbers">Line numbers</string>
     <string name="viewer_search">Search</string>
@@ -519,7 +520,7 @@
     <string name="install_no_apk">No apk inside this bundle</string>
     <string name="install_failed">Install failed: %1$s</string>
     <string name="install_done">Installed</string>
-    <string name="install_need_permission">Installing an app bundle needs the \"install unknown apps\" permission for Twig.</string>
+    <string name="install_need_permission">Installing an app bundle needs the \"install unknown apps\" permission for NPlore.</string>
     <string name="install_settings">Go to settings</string>
     <string name="capacity_format">%1$s free / %2$s total</string>
     <string name="action_add_smb">Add SMB server…</string>
@@ -554,6 +555,8 @@
     <string name="settings_bold_folders_desc">Only directory names are bold; file names stay unchanged.</string>
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_section_layout">Layout</string>
+    <string name="settings_section_launcher">App icon menu</string>
+    <string name="settings_launcher_shortcut_desc">Show this entry when long-pressing the app icon</string>
     <string name="settings_section_list">List contents</string>
     <string name="settings_section_grid_thumbs">Grid &amp; thumbnails</string>
     <string name="settings_section_actions">Actions &amp; feedback</string>
@@ -846,9 +849,9 @@
     <string name="share_failed">Could not start sharing: %s</string>
     <string name="share_notif_title">Sharing at %s</string>
     <string name="share_notif_text">%1$s · %2$s</string>
-    <string name="share_scan">Scan for Twig devices</string>
+    <string name="share_scan">Scan for NPlore devices</string>
     <string name="share_scanning">Looking for devices on the local network…</string>
-    <string name="share_scan_none">No Twig device is sharing on this network.</string>
+    <string name="share_scan_none">No NPlore device is sharing on this network.</string>
     <string name="share_scan_found">Devices found</string>
     <string name="share_scan_added">Added %s</string>
 
@@ -928,7 +931,7 @@
     <string name="master_pw_new">New password</string>
     <string name="master_pw_repeat">Repeat password</string>
     <string name="master_pw_current">Current password</string>
-    <string name="master_pw_unlock_title">Unlock Twig</string>
+    <string name="master_pw_unlock_title">Unlock NPlore</string>
     <string name="master_pw_unlock_note">Enter your master password to use saved server passwords.</string>
     <string name="master_pw_mismatch">The two entries do not match</string>
     <string name="master_pw_too_short">Use at least 6 characters</string>
@@ -957,8 +960,8 @@
     <string name="backup_imported">Imported %1$d connections, %2$d passwords, %3$d keys, %4$d settings</string>
     <string name="backup_import_failed">Import failed: %1$s</string>
     <string name="backup_bad_password">Wrong password, or the file has been altered</string>
-    <string name="backup_bad_format">Not a Twig backup file</string>
-    <string name="backup_restart_note">Restart Twig for all settings to take effect.</string>
+    <string name="backup_bad_format">Not a NPlore backup file</string>
+    <string name="backup_restart_note">Restart NPlore for all settings to take effect.</string>
     <string name="backup_working">Working…</string>
     <string name="backup_locked">Unlock with your master password first</string>
     <string name="picker_hint_dir">Open the folder you want to select, then tap %1$s</string>
@@ -967,7 +970,7 @@
     <string name="backup_exported_at">Exported to %1$s</string>
     <string name="action_lock">Lock</string>
     <string name="action_exit">Exit</string>
-    <string name="exit_title">Exit Twig</string>
+    <string name="exit_title">Exit NPlore</string>
     <string name="exit_note">These will be stopped:</string>
     <string name="exit_running_music">Playing: %1$s</string>
     <string name="exit_running_share">Wi-Fi sharing is on</string>
@@ -982,7 +985,12 @@
 
     <!-- About -->
     <string name="settings_section_about">About</string>
-    <string name="settings_about">About Twig</string>
+    <string name="about_version_label">Version</string>
+    <string name="about_license_label">License</string>
+    <string name="about_fork_statement">NPlore is a customized version based on Twig</string>
+    <string name="about_twig_project">Twig project:</string>
+    <string name="about_nplore_project">NPlore project:</string>
+    <string name="settings_about">About NPlore</string>
     <string name="about_version">Version %1$s (%2$d)</string>
     <string name="about_body">%1$s\nLicense: GPL-3.0-only\n\nSource code, issues and releases:\n%2$s</string>
     <string name="about_open">Project page</string>
@@ -1082,7 +1090,7 @@
     <string name="website_debug">Web debugging</string>
     <string name="website_debug_console">Console</string>
     <string name="website_debug_pc">Computer debugging (session)</string>
-    <string name="website_debug_pc_help">Enable USB debugging on the phone and connect it to a trusted computer. Open chrome://inspect/#devices in desktop Chrome and choose Inspect.\n\nThis switch affects all Twig WebViews. It turns off automatically when you leave the website screens.</string>
+    <string name="website_debug_pc_help">Enable USB debugging on the phone and connect it to a trusted computer. Open chrome://inspect/#devices in desktop Chrome and choose Inspect.\n\nThis switch affects all NPlore WebViews. It turns off automatically when you leave the website screens.</string>
     <string name="website_debug_js_input">JavaScript to execute on the current page</string>
     <string name="website_debug_css_input">CSS to preview on this website</string>
     <string name="website_debug_run">Run</string>
@@ -1092,7 +1100,7 @@
     <string name="website_debug_console_empty">Page logs, errors and JavaScript results appear here. Use the Script tab to run code.</string>
     <string name="website_debug_style_scope">CSS preview applies only to the saved website origin.</string>
     <string name="website_debug_pc_forced">Computer debugging: forced by system</string>
-    <string name="website_debug_pc_forced_help">This Android build is %1$s. WebView forces web debugging on and does not allow Twig to disable it.\n\nConnect via USB debugging and chrome://inspect/#devices in desktop Chrome.</string>
+    <string name="website_debug_pc_forced_help">This Android build is %1$s. WebView forces web debugging on and does not allow NPlore to disable it.\n\nConnect via USB debugging and chrome://inspect/#devices in desktop Chrome.</string>
     <string name="website_debug_elements">Elements</string>
     <string name="website_debug_pick">Pick element</string>
     <string name="website_debug_pick_parent">Parent element</string>
@@ -1151,8 +1159,8 @@
     <string name="batch_working">Renaming…</string>
     <string name="batch_done">Renamed %d items</string>
     <string name="batch_failed">Renamed %1$d items. Stopped: %2$s</string>
-    <string name="twig_shortcut">Twig shortcut</string>
-    <string name="twig_command_shortcut">Twig command shortcut</string>
+    <string name="twig_shortcut">NPlore shortcut</string>
+    <string name="twig_command_shortcut">NPlore command shortcut</string>
     <string name="shortcut_pick_node">Choose a directory, file or website, then confirm</string>
     <string name="shortcut_pick_command">Choose a local directory or SSH (SFTP) location</string>
     <string name="cmd_use_privileged">Use privileged session (%1$s)</string>
@@ -1243,7 +1251,7 @@
     <string name="settings_completion_vibration">Vibrate when finished</string>
     <string name="settings_completion_vibration_desc">Copy, move, delete, archive packing and extraction</string>
     <string name="settings_foreground_completion">Completion notifications in foreground</string>
-    <string name="settings_foreground_completion_desc">Also notify while using Twig. Background and locked-screen operations always notify.</string>
+    <string name="settings_foreground_completion_desc">Also notify while using NPlore. Background and locked-screen operations always notify.</string>
 
     <string name="settings_back_action">Back button on main screen</string>
     <string name="settings_back_close">Close screen (default)</string>
@@ -1307,7 +1315,7 @@
     <string name="player_subtitle_text_color">Text color</string>
     <string name="pdf_password">PDF password</string>
     <string name="pdf_password_retry">The password was not accepted, or this PDF uses unsupported encryption. Please try again.</string>
-    <string name="pdf_password_unsupported">This PDF requires a password or uses unsupported encryption. This Android version cannot unlock it in Twig. Try another PDF app.</string>
+    <string name="pdf_password_unsupported">This PDF requires a password or uses unsupported encryption. This Android version cannot unlock it in NPlore. Try another PDF app.</string>
     <string name="dialog_reset">Reset</string>
     <string name="settings_unix_permissions_octal">Show permissions in octal</string>
     <string name="settings_unix_permissions_octal_desc">On: 0755; off: rwxr-xr-x. Applies to file lists only.</string>
@@ -1390,7 +1398,7 @@
     <string name="search_engine_presets">Choose a search engine…</string>
     <string name="search_engine_home">Search homepage</string>
     <string name="search_engine_template">Search URL template</string>
-    <string name="search_engine_hint">Used when Twig is selected for a system web search. An empty query opens the homepage; search text replaces {query}. Both addresses must use HTTP or HTTPS.</string>
+    <string name="search_engine_hint">Used when NPlore is selected for a system web search. An empty query opens the homepage; search text replaces {query}. Both addresses must use HTTP or HTTPS.</string>
     <string name="search_engine_reset">Restore default</string>
     <string name="search_engine_invalid_template">Enter an HTTP(S) URL containing {query}</string>
     <string name="website_copy_link">Copy link</string>

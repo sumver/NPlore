@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Twig</string>
+    <string name="app_name">NPlore</string>
     <string name="pane_left">Panel 1</string>
     <string name="pane_right">Panel 2</string>
     <string name="action_up">Ke atas</string>
@@ -122,14 +122,14 @@
     <string name="pin_shortcut_unsupported">Peluncur ini tidak mendukung pintasan yang disematkan</string>
     <string name="shortcut_open_mode_title">Buka pintasan dengan</string>
     <string name="shortcut_open_auto">Otomatis (seperti mengetuknya)</string>
-    <string name="shortcut_source_unavailable">Sumber tidak tersedia; membuka Twig</string>
+    <string name="shortcut_source_unavailable">Sumber tidak tersedia; membuka NPlore</string>
     <string name="confirm_remove_favorite">Hapus %1$s dari favorit?</string>
     <string name="action_rename">Ubah nama</string>
     <string name="hint_name">Nama</string>
     <string name="dialog_ok">OK</string>
     <string name="dialog_cancel">Batal</string>
     <string name="perm_needed_title">Perlu akses penyimpanan</string>
-    <string name="perm_needed_msg">Twig memerlukan akses semua file. Aktifkan di halaman pengaturan berikut.</string>
+    <string name="perm_needed_msg">NPlore memerlukan akses semua file. Aktifkan di halaman pengaturan berikut.</string>
     <string name="perm_go_settings">Buka pengaturan</string>
     <string name="empty_dir">(Folder kosong)</string>
     <string name="msg_no_selection">Tidak ada pilihan</string>
@@ -254,7 +254,7 @@
     <string name="compress_overwrite">%1$s sudah ada. Timpa?</string>
     <string name="progress_compress">Mengompres…</string>
     <string name="compress_password_hint">Kata sandi (opsional)</string>
-    <string name="compress_encrypt_note">AES-256; arsip terenkripsi hanya baca di Twig</string>
+    <string name="compress_encrypt_note">AES-256; arsip terenkripsi hanya baca di NPlore</string>
     <string name="archive_password">Kata sandi arsip</string>
     <string name="archive_save_pw">Simpan kata sandi</string>
     <string name="archive_wrong_pw">Kata sandi salah</string>
@@ -385,6 +385,7 @@
     <string name="settings_clear_open_defaults">Hapus aplikasi yang diingat</string>
     <string name="settings_open_defaults_count">%1$d ekstensi diingat</string>
     <string name="viewer_theme">Skema warna</string>
+    <string name="viewer_long_line_nowrap">File ini berisi baris yang sangat panjang; pembungkusan kata dimatikan.</string>
     <string name="viewer_wrap">Bungkus teks</string>
     <string name="viewer_line_numbers">Nomor baris</string>
     <string name="viewer_search">Cari</string>
@@ -486,7 +487,7 @@
     <string name="install_no_apk">Tidak ada APK dalam bundel</string>
     <string name="install_failed">Pemasangan gagal: %1$s</string>
     <string name="install_done">Terinstal</string>
-    <string name="install_need_permission">Twig memerlukan izin memasang aplikasi tidak dikenal untuk bundel aplikasi.</string>
+    <string name="install_need_permission">NPlore memerlukan izin memasang aplikasi tidak dikenal untuk bundel aplikasi.</string>
     <string name="install_settings">Buka pengaturan</string>
     <string name="capacity_format">%1$s kosong / %2$s total</string>
     <string name="action_add_smb">Tambah server SMB…</string>
@@ -519,6 +520,8 @@
     <string name="settings_bold_folders_desc">Hanya nama folder yang ditebalkan; nama file tetap biasa.</string>
     <string name="settings_section_appearance">Tampilan</string>
     <string name="settings_section_layout">Tata letak</string>
+    <string name="settings_section_launcher">Menu ikon aplikasi</string>
+    <string name="settings_launcher_shortcut_desc">Tampilkan entri ini saat ikon aplikasi ditekan lama</string>
     <string name="settings_section_list">Isi daftar</string>
     <string name="settings_section_grid_thumbs">Kisi &amp; thumbnail</string>
     <string name="settings_section_actions">Tindakan &amp; umpan balik</string>
@@ -799,9 +802,9 @@
     <string name="share_failed">Tidak dapat memulai berbagi: %s</string>
     <string name="share_notif_title">Berbagi di %s</string>
     <string name="share_notif_text">%1$s · %2$s</string>
-    <string name="share_scan">Cari perangkat Twig</string>
+    <string name="share_scan">Cari perangkat NPlore</string>
     <string name="share_scanning">Mencari perangkat di jaringan lokal…</string>
-    <string name="share_scan_none">Tidak ada perangkat Twig berbagi di jaringan ini.</string>
+    <string name="share_scan_none">Tidak ada perangkat NPlore berbagi di jaringan ini.</string>
     <string name="share_scan_found">Perangkat ditemukan</string>
     <string name="share_scan_added">%s ditambahkan</string>
     <string name="share_web_sources">Semua sumber</string>
@@ -877,7 +880,7 @@
     <string name="master_pw_new">Kata sandi baru</string>
     <string name="master_pw_repeat">Ulangi kata sandi</string>
     <string name="master_pw_current">Kata sandi saat ini</string>
-    <string name="master_pw_unlock_title">Buka kunci Twig</string>
+    <string name="master_pw_unlock_title">Buka kunci NPlore</string>
     <string name="master_pw_unlock_note">Masukkan sandi utama untuk menggunakan sandi server tersimpan.</string>
     <string name="master_pw_mismatch">Kedua masukan tidak cocok</string>
     <string name="master_pw_too_short">Gunakan setidaknya 6 karakter</string>
@@ -906,8 +909,8 @@
     <string name="backup_imported">Diimpor %1$d koneksi, %2$d sandi, %3$d kunci, %4$d pengaturan</string>
     <string name="backup_import_failed">Impor gagal: %1$s</string>
     <string name="backup_bad_password">Sandi salah atau file telah diubah</string>
-    <string name="backup_bad_format">Bukan file cadangan Twig</string>
-    <string name="backup_restart_note">Mulai ulang Twig untuk menerapkan semua pengaturan.</string>
+    <string name="backup_bad_format">Bukan file cadangan NPlore</string>
+    <string name="backup_restart_note">Mulai ulang NPlore untuk menerapkan semua pengaturan.</string>
     <string name="backup_working">Memproses…</string>
     <string name="backup_locked">Buka kunci dengan sandi utama dahulu</string>
     <string name="picker_hint_dir">Buka folder yang ingin dipilih, lalu ketuk %1$s</string>
@@ -916,7 +919,7 @@
     <string name="backup_exported_at">Diekspor ke %1$s</string>
     <string name="action_lock">Kunci</string>
     <string name="action_exit">Keluar</string>
-    <string name="exit_title">Keluar dari Twig</string>
+    <string name="exit_title">Keluar dari NPlore</string>
     <string name="exit_note">Berikut akan dihentikan:</string>
     <string name="exit_running_music">Memutar: %1$s</string>
     <string name="exit_running_share">Berbagi Wi-Fi aktif</string>
@@ -929,7 +932,12 @@
         <item quantity="other">%1$d sesi terminal</item>
     </plurals>
     <string name="settings_section_about">Tentang</string>
-    <string name="settings_about">Tentang Twig</string>
+    <string name="about_version_label">Versi</string>
+    <string name="about_license_label">Lisensi</string>
+    <string name="about_fork_statement">NPlore adalah versi yang disesuaikan berdasarkan Twig</string>
+    <string name="about_twig_project">Proyek Twig:</string>
+    <string name="about_nplore_project">Proyek NPlore:</string>
+    <string name="settings_about">Tentang NPlore</string>
     <string name="about_version">Versi %1$s (%2$d)</string>
     <string name="about_body">%1$s\nLisensi: GPL-3.0-only\n\nKode sumber, masalah dan rilis:\n%2$s</string>
     <string name="about_open">Halaman proyek</string>
@@ -1010,7 +1018,7 @@
     <string name="website_debug">Debug web</string>
     <string name="website_debug_console">Konsol</string>
     <string name="website_debug_pc">Debug komputer (sesi)</string>
-    <string name="website_debug_pc_help">Aktifkan debug USB di ponsel dan hubungkan ke komputer tepercaya. Buka chrome://inspect/#devices di Chrome komputer dan pilih Inspect.\n\nSakelar memengaruhi semua WebView Twig dan mati otomatis saat meninggalkan layar situs.</string>
+    <string name="website_debug_pc_help">Aktifkan debug USB di ponsel dan hubungkan ke komputer tepercaya. Buka chrome://inspect/#devices di Chrome komputer dan pilih Inspect.\n\nSakelar memengaruhi semua WebView NPlore dan mati otomatis saat meninggalkan layar situs.</string>
     <string name="website_debug_js_input">JavaScript untuk dijalankan di halaman ini</string>
     <string name="website_debug_css_input">CSS untuk dipratinjau di situs ini</string>
     <string name="website_debug_run">Jalankan</string>
@@ -1020,7 +1028,7 @@
     <string name="website_debug_console_empty">Log halaman, kesalahan, dan hasil JavaScript muncul di sini. Jalankan kode di tab Script.</string>
     <string name="website_debug_style_scope">Pratinjau CSS hanya berlaku untuk asal situs yang disimpan.</string>
     <string name="website_debug_pc_forced">Debug komputer: dipaksa oleh sistem</string>
-    <string name="website_debug_pc_forced_help">Build Android ini adalah %1$s. WebView memaksa debug web aktif dan tidak mengizinkan Twig menonaktifkannya.\n\nHubungkan melalui debug USB dan chrome://inspect/#devices di Chrome komputer.</string>
+    <string name="website_debug_pc_forced_help">Build Android ini adalah %1$s. WebView memaksa debug web aktif dan tidak mengizinkan NPlore menonaktifkannya.\n\nHubungkan melalui debug USB dan chrome://inspect/#devices di Chrome komputer.</string>
     <string name="website_debug_elements">Elemen</string>
     <string name="website_debug_pick">Pilih elemen</string>
     <string name="website_debug_pick_parent">Elemen induk</string>
@@ -1079,8 +1087,8 @@
     <string name="batch_working">Mengubah nama…</string>
     <string name="batch_done">%d item diubah namanya</string>
     <string name="batch_failed">%1$d item diubah namanya. Dihentikan: %2$s</string>
-    <string name="twig_shortcut">Pintasan Twig</string>
-    <string name="twig_command_shortcut">Pintasan perintah Twig</string>
+    <string name="twig_shortcut">Pintasan NPlore</string>
+    <string name="twig_command_shortcut">Pintasan perintah NPlore</string>
     <string name="shortcut_pick_node">Pilih folder, file, atau situs web, lalu konfirmasi</string>
     <string name="shortcut_pick_command">Pilih folder lokal atau lokasi SSH (SFTP)</string>
     <string name="cmd_use_privileged">Gunakan sesi berhak istimewa (%1$s)</string>
@@ -1162,7 +1170,7 @@
     <string name="settings_completion_vibration">Getar saat selesai</string>
     <string name="settings_completion_vibration_desc">Salin, pindah, hapus, kompres dan ekstrak arsip</string>
     <string name="settings_foreground_completion">Notifikasi selesai di latar depan</string>
-    <string name="settings_foreground_completion_desc">Beri notifikasi juga saat menggunakan Twig. Selalu beri notifikasi di latar belakang dan saat layar terkunci.</string>
+    <string name="settings_foreground_completion_desc">Beri notifikasi juga saat menggunakan NPlore. Selalu beri notifikasi di latar belakang dan saat layar terkunci.</string>
 
     <string name="settings_back_action">Tombol Kembali di layar utama</string>
     <string name="settings_back_close">Tutup layar (default)</string>
@@ -1222,7 +1230,7 @@
     <string name="player_subtitle_text_color">Warna teks</string>
     <string name="pdf_password">Kata sandi PDF</string>
     <string name="pdf_password_retry">Kata sandi ditolak, atau PDF menggunakan enkripsi yang tidak didukung. Coba lagi.</string>
-    <string name="pdf_password_unsupported">PDF ini memerlukan kata sandi atau menggunakan enkripsi yang tidak didukung. Versi Android ini tidak dapat membukanya di Twig. Coba aplikasi PDF lain.</string>
+    <string name="pdf_password_unsupported">PDF ini memerlukan kata sandi atau menggunakan enkripsi yang tidak didukung. Versi Android ini tidak dapat membukanya di NPlore. Coba aplikasi PDF lain.</string>
     <string name="theme_oled">Hitam (OLED)</string>
     <string name="transfer_retry">Coba lagi item yang belum selesai</string>
     <string name="transfer_retry_detail">Hanya mencoba ulang item yang belum selesai. File yang selesai dilewati; file parsial dilanjutkan jika didukung.</string>
@@ -1310,7 +1318,7 @@
     <string name="search_engine_presets">Pilih mesin pencari…</string>
     <string name="search_engine_home">Beranda pencarian</string>
     <string name="search_engine_template">Templat URL pencarian</string>
-    <string name="search_engine_hint">Digunakan saat Twig dipilih untuk pencarian web sistem. Kueri kosong membuka beranda; teks pencarian menggantikan {query}. Kedua alamat harus menggunakan HTTP atau HTTPS.</string>
+    <string name="search_engine_hint">Digunakan saat NPlore dipilih untuk pencarian web sistem. Kueri kosong membuka beranda; teks pencarian menggantikan {query}. Kedua alamat harus menggunakan HTTP atau HTTPS.</string>
     <string name="search_engine_reset">Pulihkan default</string>
     <string name="search_engine_invalid_template">Masukkan URL HTTP(S) yang berisi {query}</string>
     <string name="website_copy_link">Salin tautan</string>

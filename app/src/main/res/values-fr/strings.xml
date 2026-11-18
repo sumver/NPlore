@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Twig</string>
+    <string name="app_name">NPlore</string>
     <string name="pane_left">Volet 1</string>
     <string name="pane_right">Volet 2</string>
     <string name="action_up">Dossier parent</string>
@@ -122,14 +122,14 @@
     <string name="pin_shortcut_unsupported">Ce lanceur ne permet pas d’épingler des raccourcis</string>
     <string name="shortcut_open_mode_title">Ouvrir le raccourci avec</string>
     <string name="shortcut_open_auto">Automatique (comme un appui)</string>
-    <string name="shortcut_source_unavailable">Source inaccessible ; ouverture de Twig</string>
+    <string name="shortcut_source_unavailable">Source inaccessible ; ouverture de NPlore</string>
     <string name="confirm_remove_favorite">Retirer %1$s des favoris ?</string>
     <string name="action_rename">Renommer</string>
     <string name="hint_name">Nom</string>
     <string name="dialog_ok">OK</string>
     <string name="dialog_cancel">Annuler</string>
     <string name="perm_needed_title">Accès au stockage requis</string>
-    <string name="perm_needed_msg">Twig a besoin de l’accès à tous les fichiers. Activez-le dans les paramètres qui suivent.</string>
+    <string name="perm_needed_msg">NPlore a besoin de l’accès à tous les fichiers. Activez-le dans les paramètres qui suivent.</string>
     <string name="perm_go_settings">Ouvrir les paramètres</string>
     <string name="empty_dir">(Dossier vide)</string>
     <string name="msg_no_selection">Aucune sélection</string>
@@ -254,7 +254,7 @@
     <string name="compress_overwrite">%1$s existe déjà. Écraser ?</string>
     <string name="progress_compress">Compression…</string>
     <string name="compress_password_hint">Mot de passe (facultatif)</string>
-    <string name="compress_encrypt_note">AES-256 ; archives chiffrées en lecture seule dans Twig</string>
+    <string name="compress_encrypt_note">AES-256 ; archives chiffrées en lecture seule dans NPlore</string>
     <string name="archive_password">Mot de passe de l’archive</string>
     <string name="archive_save_pw">Enregistrer le mot de passe</string>
     <string name="archive_wrong_pw">Mot de passe incorrect</string>
@@ -385,6 +385,7 @@
     <string name="settings_clear_open_defaults">Effacer les applis mémorisées</string>
     <string name="settings_open_defaults_count">%1$d extension(s) mémorisée(s)</string>
     <string name="viewer_theme">Palette de couleurs</string>
+    <string name="viewer_long_line_nowrap">Ce fichier contient une ligne très longue ; le retour à la ligne est désactivé.</string>
     <string name="viewer_wrap">Retour à la ligne</string>
     <string name="viewer_line_numbers">Numéros de ligne</string>
     <string name="viewer_search">Rechercher</string>
@@ -486,7 +487,7 @@
     <string name="install_no_apk">Aucun APK dans ce paquet</string>
     <string name="install_failed">Échec d’installation : %1$s</string>
     <string name="install_done">Installées</string>
-    <string name="install_need_permission">Twig a besoin de l’autorisation d’installer des applications inconnues pour les paquets.</string>
+    <string name="install_need_permission">NPlore a besoin de l’autorisation d’installer des applications inconnues pour les paquets.</string>
     <string name="install_settings">Ouvrir les paramètres</string>
     <string name="capacity_format">%1$s libres / %2$s au total</string>
     <string name="action_add_smb">Ajouter un serveur SMB…</string>
@@ -519,6 +520,8 @@
     <string name="settings_bold_folders_desc">Seuls les noms de dossiers sont en gras ; les noms de fichiers restent inchangés.</string>
     <string name="settings_section_appearance">Apparence</string>
     <string name="settings_section_layout">Disposition</string>
+    <string name="settings_section_launcher">Menu de l’icône</string>
+    <string name="settings_launcher_shortcut_desc">Afficher cette entrée en appuyant longuement sur l’icône de l’application</string>
     <string name="settings_section_list">Contenu de la liste</string>
     <string name="settings_section_grid_thumbs">Grille et miniatures</string>
     <string name="settings_section_actions">Actions et retours</string>
@@ -799,9 +802,9 @@
     <string name="share_failed">Impossible de démarrer le partage : %s</string>
     <string name="share_notif_title">Partage sur %s</string>
     <string name="share_notif_text">%1$s · %2$s</string>
-    <string name="share_scan">Rechercher des appareils Twig</string>
+    <string name="share_scan">Rechercher des appareils NPlore</string>
     <string name="share_scanning">Recherche d’appareils sur le réseau local…</string>
-    <string name="share_scan_none">Aucun appareil Twig ne partage sur ce réseau.</string>
+    <string name="share_scan_none">Aucun appareil NPlore ne partage sur ce réseau.</string>
     <string name="share_scan_found">Appareils trouvés</string>
     <string name="share_scan_added">%s ajouté</string>
     <string name="share_web_sources">Toutes les sources</string>
@@ -877,7 +880,7 @@
     <string name="master_pw_new">Nouveau mot de passe</string>
     <string name="master_pw_repeat">Répéter le mot de passe</string>
     <string name="master_pw_current">Mot de passe actuel</string>
-    <string name="master_pw_unlock_title">Déverrouiller Twig</string>
+    <string name="master_pw_unlock_title">Déverrouiller NPlore</string>
     <string name="master_pw_unlock_note">Saisissez le mot de passe principal pour utiliser les mots de passe enregistrés.</string>
     <string name="master_pw_mismatch">Les saisies ne correspondent pas</string>
     <string name="master_pw_too_short">Utilisez au moins 6 caractères</string>
@@ -906,8 +909,8 @@
     <string name="backup_imported">%1$d connexions, %2$d mots de passe, %3$d clés, %4$d paramètres importés</string>
     <string name="backup_import_failed">Échec d’importation : %1$s</string>
     <string name="backup_bad_password">Mot de passe incorrect ou fichier altéré</string>
-    <string name="backup_bad_format">Pas un fichier de sauvegarde Twig</string>
-    <string name="backup_restart_note">Redémarrez Twig pour appliquer tous les paramètres.</string>
+    <string name="backup_bad_format">Pas un fichier de sauvegarde NPlore</string>
+    <string name="backup_restart_note">Redémarrez NPlore pour appliquer tous les paramètres.</string>
     <string name="backup_working">Traitement…</string>
     <string name="backup_locked">Déverrouillez d’abord avec le mot de passe principal</string>
     <string name="picker_hint_dir">Ouvrez le dossier à sélectionner, puis touchez %1$s</string>
@@ -916,7 +919,7 @@
     <string name="backup_exported_at">Exporté vers %1$s</string>
     <string name="action_lock">Verrouiller</string>
     <string name="action_exit">Quitter</string>
-    <string name="exit_title">Quitter Twig</string>
+    <string name="exit_title">Quitter NPlore</string>
     <string name="exit_note">Ces activités seront arrêtées :</string>
     <string name="exit_running_music">Lecture : %1$s</string>
     <string name="exit_running_share">Partage Wi-Fi actif</string>
@@ -929,7 +932,12 @@
         <item quantity="other">%1$d sessions de terminal</item>
     </plurals>
     <string name="settings_section_about">À propos</string>
-    <string name="settings_about">À propos de Twig</string>
+    <string name="about_version_label">Version</string>
+    <string name="about_license_label">Licence</string>
+    <string name="about_fork_statement">NPlore est une version personnalisée basée sur Twig</string>
+    <string name="about_twig_project">Projet Twig :</string>
+    <string name="about_nplore_project">Projet NPlore :</string>
+    <string name="settings_about">À propos de NPlore</string>
     <string name="about_version">Version %1$s (%2$d)</string>
     <string name="about_body">%1$s\nLicence : GPL-3.0-only\n\nCode source, tickets et versions :\n%2$s</string>
     <string name="about_open">Page du projet</string>
@@ -1010,7 +1018,7 @@
     <string name="website_debug">Débogage web</string>
     <string name="website_debug_console">Console</string>
     <string name="website_debug_pc">Débogage par ordinateur (session)</string>
-    <string name="website_debug_pc_help">Activez le débogage USB du téléphone et connectez-le à un ordinateur de confiance. Ouvrez chrome://inspect/#devices dans Chrome sur ordinateur et choisissez Inspect.\n\nCe réglage concerne tous les WebView de Twig et se désactive en quittant les écrans de sites.</string>
+    <string name="website_debug_pc_help">Activez le débogage USB du téléphone et connectez-le à un ordinateur de confiance. Ouvrez chrome://inspect/#devices dans Chrome sur ordinateur et choisissez Inspect.\n\nCe réglage concerne tous les WebView de NPlore et se désactive en quittant les écrans de sites.</string>
     <string name="website_debug_js_input">JavaScript à exécuter sur la page actuelle</string>
     <string name="website_debug_css_input">CSS à prévisualiser sur ce site</string>
     <string name="website_debug_run">Exécuter</string>
@@ -1020,7 +1028,7 @@
     <string name="website_debug_console_empty">Les journaux, erreurs et résultats JavaScript apparaissent ici. Exécutez du code dans Script.</string>
     <string name="website_debug_style_scope">L’aperçu CSS concerne uniquement l’origine du site enregistré.</string>
     <string name="website_debug_pc_forced">Débogage par ordinateur : imposé par le système</string>
-    <string name="website_debug_pc_forced_help">Cette version Android est de type %1$s. WebView impose le débogage web et ne permet pas à Twig de le désactiver.\n\nConnectez-vous via le débogage USB et chrome://inspect/#devices dans Chrome sur ordinateur.</string>
+    <string name="website_debug_pc_forced_help">Cette version Android est de type %1$s. WebView impose le débogage web et ne permet pas à NPlore de le désactiver.\n\nConnectez-vous via le débogage USB et chrome://inspect/#devices dans Chrome sur ordinateur.</string>
     <string name="website_debug_elements">Éléments</string>
     <string name="website_debug_pick">Choisir élément</string>
     <string name="website_debug_pick_parent">Élément parent</string>
@@ -1079,8 +1087,8 @@
     <string name="batch_working">Renommage…</string>
     <string name="batch_done">%d éléments renommés</string>
     <string name="batch_failed">%1$d éléments renommés. Arrêt : %2$s</string>
-    <string name="twig_shortcut">Raccourci Twig</string>
-    <string name="twig_command_shortcut">Raccourci de commande Twig</string>
+    <string name="twig_shortcut">Raccourci NPlore</string>
+    <string name="twig_command_shortcut">Raccourci de commande NPlore</string>
     <string name="shortcut_pick_node">Choisissez un dossier, fichier ou site, puis confirmez</string>
     <string name="shortcut_pick_command">Choisissez un dossier local ou un emplacement SSH (SFTP)</string>
     <string name="cmd_use_privileged">Utiliser une session privilégiée (%1$s)</string>
@@ -1162,7 +1170,7 @@
     <string name="settings_completion_vibration">Vibrer à la fin</string>
     <string name="settings_completion_vibration_desc">Copie, déplacement, suppression, compression et extraction</string>
     <string name="settings_foreground_completion">Notifications de fin au premier plan</string>
-    <string name="settings_foreground_completion_desc">Notifier aussi pendant l’utilisation de Twig. Toujours notifier en arrière-plan et lorsque l’écran est verrouillé.</string>
+    <string name="settings_foreground_completion_desc">Notifier aussi pendant l’utilisation de NPlore. Toujours notifier en arrière-plan et lorsque l’écran est verrouillé.</string>
 
     <string name="settings_back_action">Retour sur l’écran principal</string>
     <string name="settings_back_close">Fermer l’écran (par défaut)</string>
@@ -1222,7 +1230,7 @@
     <string name="player_subtitle_text_color">Couleur du texte</string>
     <string name="pdf_password">Mot de passe du PDF</string>
     <string name="pdf_password_retry">Le mot de passe a été refusé ou le chiffrement du PDF est incompatible. Réessayez.</string>
-    <string name="pdf_password_unsupported">Ce PDF nécessite un mot de passe ou utilise un chiffrement incompatible. Cette version d’Android ne permet pas de le déverrouiller dans Twig. Essayez une autre application PDF.</string>
+    <string name="pdf_password_unsupported">Ce PDF nécessite un mot de passe ou utilise un chiffrement incompatible. Cette version d’Android ne permet pas de le déverrouiller dans NPlore. Essayez une autre application PDF.</string>
     <string name="theme_oled">Noir (OLED)</string>
     <string name="transfer_retry">Réessayer les éléments inachevés</string>
     <string name="transfer_retry_detail">Réessaie uniquement les éléments inachevés. Les fichiers terminés sont ignorés et les transferts partiels reprennent si possible.</string>
@@ -1310,7 +1318,7 @@
     <string name="search_engine_presets">Choisir un moteur de recherche…</string>
     <string name="search_engine_home">Page de recherche</string>
     <string name="search_engine_template">Modèle d’URL de recherche</string>
-    <string name="search_engine_hint">Utilisé lorsque Twig est choisi pour une recherche web système. Sans texte, la page d’accueil s’ouvre ; le texte recherché remplace {query}. Les deux adresses doivent utiliser HTTP ou HTTPS.</string>
+    <string name="search_engine_hint">Utilisé lorsque NPlore est choisi pour une recherche web système. Sans texte, la page d’accueil s’ouvre ; le texte recherché remplace {query}. Les deux adresses doivent utiliser HTTP ou HTTPS.</string>
     <string name="search_engine_reset">Rétablir les valeurs par défaut</string>
     <string name="search_engine_invalid_template">Saisissez une URL HTTP(S) contenant {query}</string>
     <string name="website_copy_link">Copier le lien</string>

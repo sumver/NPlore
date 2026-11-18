@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Twig</string>
+    <string name="app_name">NPlore</string>
     <string name="pane_left">面板 1</string>
     <string name="pane_right">面板 2</string>
     <string name="action_up">上一级</string>
@@ -124,14 +124,14 @@
     <string name="pin_shortcut_unsupported">当前桌面不支持添加快捷方式</string>
     <string name="shortcut_open_mode_title">快捷方式的打开方式</string>
     <string name="shortcut_open_auto">自动识别(与点按一致)</string>
-    <string name="shortcut_source_unavailable">无法连接到该文件的来源,已改为打开 Twig</string>
+    <string name="shortcut_source_unavailable">无法连接到该文件的来源,已改为打开 NPlore</string>
     <string name="confirm_remove_favorite">从收藏移除 %1$s?</string>
     <string name="action_rename">重命名</string>
     <string name="hint_name">名称</string>
     <string name="dialog_ok">确定</string>
     <string name="dialog_cancel">取消</string>
     <string name="perm_needed_title">需要文件访问权限</string>
-    <string name="perm_needed_msg">Twig 需要"所有文件访问"权限才能浏览存储。请在接下来的设置页中开启。</string>
+    <string name="perm_needed_msg">NPlore 需要"所有文件访问"权限才能浏览存储。请在接下来的设置页中开启。</string>
     <string name="perm_go_settings">去设置</string>
     <string name="empty_dir">(空目录)</string>
     <string name="msg_no_selection">未选择任何项</string>
@@ -257,7 +257,7 @@
     <string name="compress_overwrite">%1$s 已存在,覆盖?</string>
     <string name="progress_compress">正在压缩…</string>
     <string name="compress_password_hint">密码(可选)</string>
-    <string name="compress_encrypt_note">AES-256 加密;加密包在 Twig 里只能读不能改</string>
+    <string name="compress_encrypt_note">AES-256 加密;加密包在 NPlore 里只能读不能改</string>
     <string name="archive_password">压缩包密码</string>
     <string name="archive_save_pw">保存密码</string>
     <string name="archive_wrong_pw">密码错误</string>
@@ -390,6 +390,7 @@
     <string name="settings_clear_open_defaults">清除已记住的应用</string>
     <string name="settings_open_defaults_count">已记住 %1$d 种扩展名</string>
     <string name="viewer_theme">配色</string>
+    <string name="viewer_long_line_nowrap">文件包含超长行，已自动关闭换行。</string>
     <string name="viewer_wrap">自动换行</string>
     <string name="viewer_line_numbers">行号</string>
     <string name="viewer_search">搜索</string>
@@ -500,9 +501,9 @@
     <string name="install_no_apk">这个包里没有 apk</string>
     <string name="install_failed">安装失败:%1$s</string>
     <string name="install_done">安装完成</string>
-    <string name="install_need_permission">安装应用包需要先允许 Twig「安装未知应用」。</string>
+    <string name="install_need_permission">安装应用包需要先允许 NPlore「安装未知应用」。</string>
     <string name="install_settings">去设置</string>
-    <string name="capacity_format">可用 %1$s / %2$s</string>
+    <string name="capacity_format">可用%1$s/%2$s</string>
     <string name="action_add_smb">添加 SMB 服务器…</string>
     <string name="action_add_ftp">添加 FTP 服务器…</string>
     <string name="action_add_sftp">添加 SFTP 服务器…</string>
@@ -535,6 +536,8 @@
     <string name="settings_bold_folders_desc">仅目录名称加粗，文件名保持原样。</string>
     <string name="settings_section_appearance">外观</string>
     <string name="settings_section_layout">布局</string>
+    <string name="settings_section_launcher">桌面图标菜单</string>
+    <string name="settings_launcher_shortcut_desc">长按桌面图标时显示此入口</string>
     <string name="settings_section_list">列表内容</string>
     <string name="settings_section_grid_thumbs">网格与缩略图</string>
     <string name="settings_section_actions">操作与反馈</string>
@@ -826,9 +829,9 @@
     <string name="share_failed">共享启动失败:%s</string>
     <string name="share_notif_title">正在共享 %s</string>
     <string name="share_notif_text">%1$s · %2$s</string>
-    <string name="share_scan">扫描 Twig 设备</string>
+    <string name="share_scan">扫描 NPlore 设备</string>
     <string name="share_scanning">正在局域网内查找设备…</string>
-    <string name="share_scan_none">没有发现正在共享的 Twig 设备。</string>
+    <string name="share_scan_none">没有发现正在共享的 NPlore 设备。</string>
     <string name="share_scan_found">发现的设备</string>
     <string name="share_scan_added">已添加 %s</string>
 
@@ -908,7 +911,7 @@
     <string name="master_pw_new">新密码</string>
     <string name="master_pw_repeat">再输一遍</string>
     <string name="master_pw_current">当前密码</string>
-    <string name="master_pw_unlock_title">解锁 Twig</string>
+    <string name="master_pw_unlock_title">解锁 NPlore</string>
     <string name="master_pw_unlock_note">输入主密码以使用已保存的服务器密码。</string>
     <string name="master_pw_mismatch">两次输入不一致</string>
     <string name="master_pw_too_short">至少 6 个字符</string>
@@ -937,8 +940,8 @@
     <string name="backup_imported">已导入 %1$d 条连接、%2$d 个密码、%3$d 个私钥、%4$d 项设置</string>
     <string name="backup_import_failed">导入失败:%1$s</string>
     <string name="backup_bad_password">密码不对,或者文件被改动过</string>
-    <string name="backup_bad_format">不是 Twig 备份文件</string>
-    <string name="backup_restart_note">重启 Twig 后全部设置才会生效。</string>
+    <string name="backup_bad_format">不是 NPlore 备份文件</string>
+    <string name="backup_restart_note">重启 NPlore 后全部设置才会生效。</string>
     <string name="backup_working">正在处理…</string>
     <string name="backup_locked">请先用主密码解锁</string>
     <string name="picker_hint_dir">打开要选择的目录，再按「%1$s」</string>
@@ -947,7 +950,7 @@
     <string name="backup_exported_at">已导出到 %1$s</string>
     <string name="action_lock">锁定</string>
     <string name="action_exit">退出</string>
-    <string name="exit_title">退出 Twig</string>
+    <string name="exit_title">退出 NPlore</string>
     <string name="exit_note">以下会被停掉:</string>
     <string name="exit_running_music">正在播放:%1$s</string>
     <string name="exit_running_share">WiFi 共享正开着</string>
@@ -961,7 +964,12 @@
 
     <!-- About -->
     <string name="settings_section_about">关于</string>
-    <string name="settings_about">关于 Twig</string>
+    <string name="about_version_label">版本</string>
+    <string name="about_license_label">许可</string>
+    <string name="about_fork_statement">NPlore 是基于 Twig 进行定制的版本</string>
+    <string name="about_twig_project">Twig 项目地址：</string>
+    <string name="about_nplore_project">NPlore 项目地址：</string>
+    <string name="settings_about">关于 NPlore</string>
     <string name="about_version">版本 %1$s(%2$d)</string>
     <string name="about_body">%1$s\n许可:GPL-3.0-only\n\n源码、问题反馈与发布:\n%2$s</string>
     <string name="about_open">项目主页</string>
@@ -1042,7 +1050,7 @@
     <string name="website_debug">网页调试</string>
     <string name="website_debug_console">控制台</string>
     <string name="website_debug_pc">电脑调试（本次会话）</string>
-    <string name="website_debug_pc_help">开启手机的 USB 调试并连接可信任的电脑，在电脑 Chrome 中打开 chrome://inspect/#devices，选择 Inspect。\n\n此开关影响 Twig 的所有 WebView；离开网站页面后自动关闭。</string>
+    <string name="website_debug_pc_help">开启手机的 USB 调试并连接可信任的电脑，在电脑 Chrome 中打开 chrome://inspect/#devices，选择 Inspect。\n\n此开关影响 NPlore 的所有 WebView；离开网站页面后自动关闭。</string>
     <string name="website_debug_js_input">在当前页面执行的 JavaScript</string>
     <string name="website_debug_css_input">在此网站预览的 CSS</string>
     <string name="website_debug_run">运行</string>
@@ -1052,7 +1060,7 @@
     <string name="website_debug_console_empty">这里显示网页日志、错误和 JavaScript 执行结果。可在 Script 页输入并运行代码。</string>
     <string name="website_debug_style_scope">CSS 预览仅适用于所保存网站的同源页面。</string>
     <string name="website_debug_pc_forced">电脑调试：系统强制开启</string>
-    <string name="website_debug_pc_forced_help">当前系统构建类型为 %1$s。WebView 在该系统上强制开启网页调试，Twig 无法通过应用接口关闭。\n\n电脑仍可通过 USB 调试和 Chrome 的 chrome://inspect/#devices 连接。</string>
+    <string name="website_debug_pc_forced_help">当前系统构建类型为 %1$s。WebView 在该系统上强制开启网页调试，NPlore 无法通过应用接口关闭。\n\n电脑仍可通过 USB 调试和 Chrome 的 chrome://inspect/#devices 连接。</string>
     <string name="website_debug_elements">元素</string>
     <string name="website_debug_pick">选取元素</string>
     <string name="website_debug_pick_parent">父元素</string>
@@ -1111,8 +1119,8 @@
     <string name="batch_working">正在重命名…</string>
     <string name="batch_done">已重命名 %d 项</string>
     <string name="batch_failed">已重命名 %1$d 项，操作停止：%2$s</string>
-    <string name="twig_shortcut">Twig 快捷方式</string>
-    <string name="twig_command_shortcut">Twig 命令快捷方式</string>
+    <string name="twig_shortcut">NPlore 快捷方式</string>
+    <string name="twig_command_shortcut">NPlore 命令快捷方式</string>
     <string name="shortcut_pick_node">选择目录、文件或网站，然后确定</string>
     <string name="shortcut_pick_command">选择本地目录或 SSH（SFTP）位置</string>
     <string name="cmd_use_privileged">使用特权会话（%1$s）</string>
@@ -1194,7 +1202,7 @@
     <string name="settings_completion_vibration">操作完成时振动</string>
     <string name="settings_completion_vibration_desc">适用于复制、移动、删除、压缩和解压</string>
     <string name="settings_foreground_completion">前台操作完成通知</string>
-    <string name="settings_foreground_completion_desc">在 Twig 内操作时也保留完成通知。后台和锁屏时始终通知。</string>
+    <string name="settings_foreground_completion_desc">在 NPlore 内操作时也保留完成通知。后台和锁屏时始终通知。</string>
 
     <string name="settings_back_action">主界面返回键</string>
     <string name="settings_back_close">关闭界面（默认）</string>
@@ -1258,7 +1266,7 @@
     <string name="player_subtitle_text_color">字体颜色</string>
     <string name="pdf_password">PDF 密码</string>
     <string name="pdf_password_retry">密码未被接受，或此 PDF 使用了不支持的加密方式。请重试。</string>
-    <string name="pdf_password_unsupported">此 PDF 需要密码或使用了不支持的加密方式。当前 Android 版本无法在 Twig 中解锁，请尝试其他 PDF 应用。</string>
+    <string name="pdf_password_unsupported">此 PDF 需要密码或使用了不支持的加密方式。当前 Android 版本无法在 NPlore 中解锁，请尝试其他 PDF 应用。</string>
     <string name="dialog_reset">重置</string>
     <string name="settings_unix_permissions_octal">八进制显示权限</string>
     <string name="settings_unix_permissions_octal_desc">开启显示 0755，关闭显示 rwxr-xr-x。仅影响文件列表。</string>
@@ -1341,7 +1349,7 @@
     <string name="search_engine_presets">选择搜索引擎…</string>
     <string name="search_engine_home">搜索首页</string>
     <string name="search_engine_template">搜索地址模板</string>
-    <string name="search_engine_hint">在系统网页搜索中选择 Twig 时使用。没有搜索词时打开首页；搜索文字会替换 {query}。两个地址均须使用 HTTP 或 HTTPS。</string>
+    <string name="search_engine_hint">在系统网页搜索中选择 NPlore 时使用。没有搜索词时打开首页；搜索文字会替换 {query}。两个地址均须使用 HTTP 或 HTTPS。</string>
     <string name="search_engine_reset">恢复默认</string>
     <string name="search_engine_invalid_template">请输入包含 {query} 的 HTTP(S) 地址</string>
     <string name="website_copy_link">复制链接</string>

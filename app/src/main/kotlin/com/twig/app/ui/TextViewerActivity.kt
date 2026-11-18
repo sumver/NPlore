@@ -85,6 +85,23 @@ class TextViewerActivity : TwigActivity() {
     private var isHtml = false
     private var isPreviewable = false
     private var previewMode = false
+
+    /**
+     * Set when this document has a line too long to safely soft-wrap (see [MAX_WRAP_LINE]).
+     * Wrapping such a line makes TextView's line breaking take seconds — the same class of
+     * ANR as filling the hidden body for a preview file. The saved preference is untouched;
+     * this only forces the current document to stay unwrapped.
+     */
+    private var forceNoWrap = false
+    private var wrapHintShown = false
+
+    /**
+     * Whether [b.content] currently holds [raw]. Files that open **rendered** (markdown/html)
+     * deliberately skip filling the text body: one 1.5 M-character line made the next frame
+     * take 5+ seconds (ANR, and MIUI restarted the launcher). The body is filled on demand
+     * when the user starts editing.
+     */
+    private var bodyTextReady = false
     // Session-only consent; the request interceptor reads it on WebView's background thread.
     @Volatile private var loadExternalResources = false
     private var externalResourcesMenuItem: MenuItem? = null
@@ -381,7 +398,15 @@ class TextViewerActivity : TwigActivity() {
     }
 
     private fun applyWrap() {
-        b.content.maxWidth = if (Prefs.viewerWrap(this)) {
+        // A document with an extremely long line must not soft-wrap: line breaking a 1 M
+        // character line froze the main thread for seconds. The preference still applies to
+        // every normal file, and turning it on/off here does not rewrite it.
+        val wrap = Prefs.viewerWrap(this) && !forceNoWrap
+        wrapMenuItem?.apply {
+            isChecked = wrap
+            isEnabled = !forceNoWrap
+        }
+        b.content.maxWidth = if (wrap) {
             // Subtract the cursor pad: CodeEditText adds it back after measuring; without subtracting,
             // wrap ends up a few pixels wider than the viewport and a phantom horizontal scroll appears.
             // Also subtract the gutter: it shares the row with hscroll (layout_weight="1"), so the space
@@ -555,6 +580,8 @@ class TextViewerActivity : TwigActivity() {
             previewMode = false
             applyPreviewVisibility()
         }
+        // Preview files skip the text body at load time; lay it down before the editor shows it.
+        if (!bodyTextReady) applyTheme()
         editMode = true
         if (b.searchBar.visibility == View.VISIBLE) toggleSearch(false)
         b.content.keyListener = savedKeyListener
@@ -829,7 +856,10 @@ class TextViewerActivity : TwigActivity() {
                     } else {
                         emptyList()
                     }
-                    Loaded(full, full.lowercase(), toks, read.truncated, read.charset, read.bom, canWriteTo(file))
+                    Loaded(
+                        full, full.lowercase(), toks, read.truncated, read.charset, read.bom,
+                        canWriteTo(file), longestLineLength(full),
+                    )
                 }
             }
             b.loadingBox.visibility = View.GONE
@@ -857,20 +887,31 @@ class TextViewerActivity : TwigActivity() {
                     updateEncodingLabel()
                     isCode = l != null
                     isMarkdown = l?.markdown == true
+                    // Soft-wrapping a single huge line is the other way this activity froze the
+                    // main thread; keep this document unwrapped and say so once.
+                    forceNoWrap = r.longestLine > MAX_WRAP_LINE
+                    wrapHintShown = false
                     // Rescanning the whole document on every keystroke drops frames at scale; over the threshold,
                     // only highlight on entry to edit / after save
                     liveHighlight = isCode && raw.length <= CodeHighlighter.MAX_LIVE_HIGHLIGHT
                     // Truncated / non-UTF-8 still get the button — tap shows a Toast explaining why;
                     // read-only source hides the entry entirely
                     canEdit = r.writable
-                    applyTheme()
-                    syncEditMenu()
                     previewHome = startPreview && isPreviewable
-                    if (wasEditing || (!explicit && intent.getBooleanExtra(EXTRA_EDIT, false))) {
+                    val wantsEditor = wasEditing || (!explicit && intent.getBooleanExtra(EXTRA_EDIT, false))
+                    val opensInPreview = previewHome && !wantsEditor
+                    // A rendered file is displayed by the WebView, never by the text body — and
+                    // laying the raw source into an editable TextView is the expensive part
+                    // (layout of a 1.5 M-character line froze the main thread). Skip it here;
+                    // enterEdit() fills the body when the user actually asks for the text.
+                    applyTheme(withText = !opensInPreview)
+                    applyWrap()
+                    syncEditMenu()
+                    if (wantsEditor) {
                         // Explicitly asked to edit (a file we just created) — that beats the render,
                         // which exitEdit will drop back to afterwards when previewHome is set.
                         enterEdit() // fine if it can't build: enterEdit itself rejects non-editable cases
-                    } else if (previewHome) {
+                    } else if (opensInPreview) {
                         previewMode = true
                         renderPreview()
                     }
@@ -900,11 +941,15 @@ class TextViewerActivity : TwigActivity() {
      * SpannableStringBuilder (quadratic cost). So here we setText plain text first (zero spans to copy), then
      * call [CodeHighlighter.applyTo] directly on the Editable — only one setSpan pass.
      */
-    private fun applyTheme() {
+    private fun applyTheme(withText: Boolean = true) {
         // Markdown body uses the system default font (as opposed to code); fenced code blocks / inline code spans
         // come with their own monospace override, and other file types are unaffected, continuing to use the monospace font from the layout.
         b.content.typeface = if (isMarkdown) Typeface.DEFAULT else Typeface.MONOSPACE
-        setContentText(raw)
+        if (withText) setContentText(raw) else bodyTextReady = false
+        if (withText && forceNoWrap && !wrapHintShown) {
+            wrapHintShown = true
+            toast(getString(R.string.viewer_long_line_nowrap))
+        }
         // Background / default foreground don't care whether the language is recognised — plain text with no
         // lexical highlighting also uses the same theme palette, otherwise opening a file with an unknown extension
         // would have colours mismatched with the highlighted files next to it.
@@ -944,6 +989,7 @@ class TextViewerActivity : TwigActivity() {
         settingText = true
         b.content.setText(text, TextView.BufferType.EDITABLE)
         settingText = false
+        bodyTextReady = true
     }
 
     private fun pickTheme() {
@@ -987,6 +1033,7 @@ class TextViewerActivity : TwigActivity() {
         val charset: Charset?,
         val bom: ByteArray?,
         val writable: Boolean,
+        val longestLine: Int,
     )
 
 
@@ -998,6 +1045,26 @@ class TextViewerActivity : TwigActivity() {
         private const val EXTRA_EDIT = "edit"
         private const val EXTRA_SAVE_PARENT = "save_parent"
         private const val MAX_BYTES = 1L * 1024 * 1024 // 1 MB cap, to avoid OOM
+
+        /**
+         * Longest line (characters) this viewer will still soft-wrap. Beyond it the document is
+         * shown unwrapped and the wrap toggle is disabled: TextView's line breaking of a
+         * million-character line blocked the main thread for seconds.
+         */
+        internal const val MAX_WRAP_LINE = 20_000
+
+        /** Longest run between line breaks; one pass, no substring copies. */
+        internal fun longestLineLength(text: CharSequence): Int {
+            var max = 0
+            var start = 0
+            for (i in text.indices) {
+                if (text[i] == '\n') {
+                    if (i - start > max) max = i - start
+                    start = i + 1
+                }
+            }
+            return maxOf(max, text.length - start)
+        }
         private const val MAX_MATCHES = 2000
         private const val RELIGHT_DELAY = 300L // how long to wait after typing stops before re-highlighting
         private const val MIN_TEXT_SIZE_SP = 8f

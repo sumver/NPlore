@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Twig</string>
+    <string name="app_name">NPlore</string>
     <string name="pane_left">창 1</string>
     <string name="pane_right">창 2</string>
     <string name="action_up">상위로</string>
@@ -122,14 +122,14 @@
     <string name="pin_shortcut_unsupported">이 런처는 바로가기 고정을 지원하지 않습니다</string>
     <string name="shortcut_open_mode_title">바로가기 열기 방식</string>
     <string name="shortcut_open_auto">자동 (누를 때와 동일)</string>
-    <string name="shortcut_source_unavailable">파일 원본에 접근할 수 없어 Twig를 엽니다</string>
+    <string name="shortcut_source_unavailable">파일 원본에 접근할 수 없어 NPlore를 엽니다</string>
     <string name="confirm_remove_favorite">%1$s을(를) 즐겨찾기에서 제거할까요?</string>
     <string name="action_rename">이름 변경</string>
     <string name="hint_name">이름</string>
     <string name="dialog_ok">확인</string>
     <string name="dialog_cancel">취소</string>
     <string name="perm_needed_title">저장소 접근 권한 필요</string>
-    <string name="perm_needed_msg">Twig에는 모든 파일 접근 권한이 필요합니다. 다음 설정 화면에서 허용하세요.</string>
+    <string name="perm_needed_msg">NPlore에는 모든 파일 접근 권한이 필요합니다. 다음 설정 화면에서 허용하세요.</string>
     <string name="perm_go_settings">설정 열기</string>
     <string name="empty_dir">(빈 폴더)</string>
     <string name="msg_no_selection">선택한 항목 없음</string>
@@ -254,7 +254,7 @@
     <string name="compress_overwrite">%1$s이(가) 이미 있습니다. 덮어쓸까요?</string>
     <string name="progress_compress">압축 중…</string>
     <string name="compress_password_hint">비밀번호 (선택)</string>
-    <string name="compress_encrypt_note">AES-256; 암호화 압축 파일은 Twig에서 읽기 전용입니다</string>
+    <string name="compress_encrypt_note">AES-256; 암호화 압축 파일은 NPlore에서 읽기 전용입니다</string>
     <string name="archive_password">압축 파일 비밀번호</string>
     <string name="archive_save_pw">비밀번호 저장</string>
     <string name="archive_wrong_pw">비밀번호가 틀립니다</string>
@@ -385,6 +385,7 @@
     <string name="settings_clear_open_defaults">기억된 앱 지우기</string>
     <string name="settings_open_defaults_count">확장자 %1$d개 기억됨</string>
     <string name="viewer_theme">색상 테마</string>
+    <string name="viewer_long_line_nowrap">이 파일에 매우 긴 줄이 있어 줄바꿈을 껐습니다.</string>
     <string name="viewer_wrap">자동 줄바꿈</string>
     <string name="viewer_line_numbers">줄 번호</string>
     <string name="viewer_search">검색</string>
@@ -486,7 +487,7 @@
     <string name="install_no_apk">이 번들에 APK가 없습니다</string>
     <string name="install_failed">설치 실패: %1$s</string>
     <string name="install_done">설치됨</string>
-    <string name="install_need_permission">앱 번들 설치에는 Twig의 알 수 없는 앱 설치 권한이 필요합니다</string>
+    <string name="install_need_permission">앱 번들 설치에는 NPlore의 알 수 없는 앱 설치 권한이 필요합니다</string>
     <string name="install_settings">설정 열기</string>
     <string name="capacity_format">%1$s 여유 / 전체 %2$s</string>
     <string name="action_add_smb">SMB 서버 추가…</string>
@@ -519,6 +520,8 @@
     <string name="settings_bold_folders_desc">폴더 이름만 굵게 표시되고 파일 이름은 그대로입니다.</string>
     <string name="settings_section_appearance">모양</string>
     <string name="settings_section_layout">레이아웃</string>
+    <string name="settings_section_launcher">앱 아이콘 메뉴</string>
+    <string name="settings_launcher_shortcut_desc">앱 아이콘을 길게 누를 때 이 항목을 표시합니다</string>
     <string name="settings_section_list">목록 내용</string>
     <string name="settings_section_grid_thumbs">그리드 및 썸네일</string>
     <string name="settings_section_actions">동작 및 피드백</string>
@@ -799,9 +802,9 @@
     <string name="share_failed">공유 시작 실패: %s</string>
     <string name="share_notif_title">%s에서 공유 중</string>
     <string name="share_notif_text">%1$s · %2$s</string>
-    <string name="share_scan">Twig 기기 검색</string>
+    <string name="share_scan">NPlore 기기 검색</string>
     <string name="share_scanning">로컬 네트워크에서 기기 검색 중…</string>
-    <string name="share_scan_none">이 네트워크에서 공유 중인 Twig 기기가 없습니다</string>
+    <string name="share_scan_none">이 네트워크에서 공유 중인 NPlore 기기가 없습니다</string>
     <string name="share_scan_found">찾은 기기</string>
     <string name="share_scan_added">%s 추가됨</string>
     <string name="share_web_sources">모든 원본</string>
@@ -877,7 +880,7 @@
     <string name="master_pw_new">새 비밀번호</string>
     <string name="master_pw_repeat">비밀번호 다시 입력</string>
     <string name="master_pw_current">현재 비밀번호</string>
-    <string name="master_pw_unlock_title">Twig 잠금 해제</string>
+    <string name="master_pw_unlock_title">NPlore 잠금 해제</string>
     <string name="master_pw_unlock_note">저장한 서버 비밀번호를 쓰려면 마스터 비밀번호를 입력하세요</string>
     <string name="master_pw_mismatch">입력한 비밀번호가 일치하지 않습니다</string>
     <string name="master_pw_too_short">6자 이상 입력하세요</string>
@@ -906,8 +909,8 @@
     <string name="backup_imported">연결 %1$d개, 비밀번호 %2$d개, 키 %3$d개, 설정 %4$d개 가져옴</string>
     <string name="backup_import_failed">가져오기 실패: %1$s</string>
     <string name="backup_bad_password">비밀번호가 틀리거나 파일이 변조되었습니다</string>
-    <string name="backup_bad_format">Twig 백업 파일이 아닙니다</string>
-    <string name="backup_restart_note">모든 설정을 적용하려면 Twig를 다시 시작하세요</string>
+    <string name="backup_bad_format">NPlore 백업 파일이 아닙니다</string>
+    <string name="backup_restart_note">모든 설정을 적용하려면 NPlore를 다시 시작하세요</string>
     <string name="backup_working">처리 중…</string>
     <string name="backup_locked">먼저 마스터 비밀번호로 잠금을 해제하세요</string>
     <string name="picker_hint_dir">선택할 폴더를 연 다음 %1$s 버튼을 누르세요</string>
@@ -916,7 +919,7 @@
     <string name="backup_exported_at">%1$s(으)로 내보냄</string>
     <string name="action_lock">잠금</string>
     <string name="action_exit">종료</string>
-    <string name="exit_title">Twig 종료</string>
+    <string name="exit_title">NPlore 종료</string>
     <string name="exit_note">다음 작업이 중지됩니다:</string>
     <string name="exit_running_music">재생 중: %1$s</string>
     <string name="exit_running_share">Wi-Fi 공유 중</string>
@@ -929,7 +932,12 @@
         <item quantity="other">터미널 세션 %1$d개</item>
     </plurals>
     <string name="settings_section_about">정보</string>
-    <string name="settings_about">Twig 정보</string>
+    <string name="about_version_label">버전</string>
+    <string name="about_license_label">라이선스</string>
+    <string name="about_fork_statement">NPlore은 Twig를 기반으로 맞춤 제작한 버전입니다</string>
+    <string name="about_twig_project">Twig 프로젝트:</string>
+    <string name="about_nplore_project">NPlore 프로젝트:</string>
+    <string name="settings_about">NPlore 정보</string>
     <string name="about_version">버전 %1$s (%2$d)</string>
     <string name="about_body">%1$s\n라이선스: GPL-3.0-only\n\n소스 코드·문제 보고·릴리스:\n%2$s</string>
     <string name="about_open">프로젝트 페이지</string>
@@ -1010,7 +1018,7 @@
     <string name="website_debug">웹 디버깅</string>
     <string name="website_debug_console">콘솔</string>
     <string name="website_debug_pc">컴퓨터 디버깅 (이번 세션)</string>
-    <string name="website_debug_pc_help">휴대전화에서 USB 디버깅을 켜고 신뢰하는 컴퓨터에 연결하세요. 컴퓨터 Chrome에서 chrome://inspect/#devices 를 열고 Inspect를 선택하세요.\n\nTwig의 모든 WebView에 적용되며 웹사이트 화면을 떠나면 자동으로 꺼집니다.</string>
+    <string name="website_debug_pc_help">휴대전화에서 USB 디버깅을 켜고 신뢰하는 컴퓨터에 연결하세요. 컴퓨터 Chrome에서 chrome://inspect/#devices 를 열고 Inspect를 선택하세요.\n\nNPlore의 모든 WebView에 적용되며 웹사이트 화면을 떠나면 자동으로 꺼집니다.</string>
     <string name="website_debug_js_input">현재 페이지에서 실행할 JavaScript</string>
     <string name="website_debug_css_input">이 사이트에서 미리 볼 CSS</string>
     <string name="website_debug_run">실행</string>
@@ -1020,7 +1028,7 @@
     <string name="website_debug_console_empty">페이지 로그, 오류 및 JavaScript 결과가 표시됩니다. Script 탭에서 코드를 실행하세요.</string>
     <string name="website_debug_style_scope">CSS 미리보기는 저장된 사이트와 동일한 출처에만 적용됩니다.</string>
     <string name="website_debug_pc_forced">컴퓨터 디버깅: 시스템에서 강제 활성화</string>
-    <string name="website_debug_pc_forced_help">이 Android 빌드 유형은 %1$s입니다. WebView가 웹 디버깅을 강제로 켜므로 Twig에서 끌 수 없습니다.\n\nUSB 디버깅과 컴퓨터 Chrome의 chrome://inspect/#devices로 연결하세요.</string>
+    <string name="website_debug_pc_forced_help">이 Android 빌드 유형은 %1$s입니다. WebView가 웹 디버깅을 강제로 켜므로 NPlore에서 끌 수 없습니다.\n\nUSB 디버깅과 컴퓨터 Chrome의 chrome://inspect/#devices로 연결하세요.</string>
     <string name="website_debug_elements">요소</string>
     <string name="website_debug_pick">요소 선택</string>
     <string name="website_debug_pick_parent">부모 요소</string>
@@ -1079,8 +1087,8 @@
     <string name="batch_working">이름 변경 중…</string>
     <string name="batch_done">%d개 항목 이름 변경됨</string>
     <string name="batch_failed">%1$d개 항목 변경 후 중지: %2$s</string>
-    <string name="twig_shortcut">Twig 바로가기</string>
-    <string name="twig_command_shortcut">Twig 명령 바로가기</string>
+    <string name="twig_shortcut">NPlore 바로가기</string>
+    <string name="twig_command_shortcut">NPlore 명령 바로가기</string>
     <string name="shortcut_pick_node">폴더, 파일 또는 웹사이트를 선택한 후 확인하세요</string>
     <string name="shortcut_pick_command">로컬 폴더 또는 SSH(SFTP) 위치를 선택하세요</string>
     <string name="cmd_use_privileged">권한 세션 사용(%1$s)</string>
@@ -1162,7 +1170,7 @@
     <string name="settings_completion_vibration">완료 시 진동</string>
     <string name="settings_completion_vibration_desc">복사, 이동, 삭제, 압축 및 압축 해제</string>
     <string name="settings_foreground_completion">포그라운드 완료 알림</string>
-    <string name="settings_foreground_completion_desc">Twig 사용 중에도 알립니다. 백그라운드 및 화면 잠금 상태에서는 항상 알립니다.</string>
+    <string name="settings_foreground_completion_desc">NPlore 사용 중에도 알립니다. 백그라운드 및 화면 잠금 상태에서는 항상 알립니다.</string>
 
     <string name="settings_back_action">메인 화면의 뒤로 버튼</string>
     <string name="settings_back_close">화면 닫기 (기본값)</string>
@@ -1222,7 +1230,7 @@
     <string name="player_subtitle_text_color">글자 색상</string>
     <string name="pdf_password">PDF 비밀번호</string>
     <string name="pdf_password_retry">비밀번호가 올바르지 않거나 지원하지 않는 암호화 방식입니다. 다시 시도하세요.</string>
-    <string name="pdf_password_unsupported">이 PDF는 비밀번호가 필요하거나 지원하지 않는 암호화를 사용합니다. 이 Android 버전에서는 Twig로 잠금을 해제할 수 없습니다. 다른 PDF 앱을 사용하세요.</string>
+    <string name="pdf_password_unsupported">이 PDF는 비밀번호가 필요하거나 지원하지 않는 암호화를 사용합니다. 이 Android 버전에서는 NPlore로 잠금을 해제할 수 없습니다. 다른 PDF 앱을 사용하세요.</string>
     <string name="theme_oled">검정 (OLED)</string>
     <string name="transfer_retry">미완료 항목 다시 시도</string>
     <string name="transfer_retry_detail">미완료 항목만 다시 시도합니다. 완료된 파일은 건너뛰고 지원되는 경우 부분 파일 전송을 이어서 진행합니다.</string>
@@ -1310,7 +1318,7 @@
     <string name="search_engine_presets">검색 엔진 선택…</string>
     <string name="search_engine_home">검색 홈페이지</string>
     <string name="search_engine_template">검색 URL 템플릿</string>
-    <string name="search_engine_hint">시스템 웹 검색에서 Twig를 선택하면 사용됩니다. 검색어가 없으면 홈페이지를 열고, 검색어는 {query}를 대체합니다. 두 주소 모두 HTTP 또는 HTTPS를 사용해야 합니다.</string>
+    <string name="search_engine_hint">시스템 웹 검색에서 NPlore를 선택하면 사용됩니다. 검색어가 없으면 홈페이지를 열고, 검색어는 {query}를 대체합니다. 두 주소 모두 HTTP 또는 HTTPS를 사용해야 합니다.</string>
     <string name="search_engine_reset">기본값 복원</string>
     <string name="search_engine_invalid_template">{query}가 포함된 HTTP(S) URL을 입력하세요</string>
     <string name="website_copy_link">링크 복사</string>

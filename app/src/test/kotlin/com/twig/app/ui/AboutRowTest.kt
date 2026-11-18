@@ -3,6 +3,7 @@ package com.twig.app.ui
 import android.content.Context
 import android.content.Intent
 import android.os.Looper
+import android.view.View
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import com.twig.app.R
@@ -18,13 +19,14 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
 
 /**
- * The criterion for the "About" row is **what the user actually sees**: the row exists
- * on the settings page, the dialog it opens really shows the project URL, and the
- * "Project homepage" button fires an ACTION_VIEW pointing at that same address.
+ * The criterion for the "About" row is **what the user actually sees**: the row exists on
+ * the settings page, the dialog shows the version, the licence, the fork statement and the
+ * upstream address (with a working copy button).
  *
- * The address is hard-coded in [SettingsActivity.PROJECT_URL] rather than strings.xml —
- * so this also pins its literal value: changing the domain/username should be a
- * deliberate edit alongside the README, not something that happens silently.
+ * The fork's own address is intentionally empty for now — the row is kept, but no copy
+ * button may appear for an address that does not exist yet. The upstream address is a
+ * constant in [SettingsActivity] rather than a string resource, so this also pins its
+ * literal value: re-homing the project should be a deliberate edit.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -34,22 +36,22 @@ class AboutRowTest {
         Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
 
     /** The hand-written layout has no ids: find the TextView by its title text, then walk up to the ancestor that actually holds the click listener. */
-    private fun rowWithTitle(activity: SettingsActivity, title: String): android.view.View? {
-        val root = activity.findViewById<android.view.View>(android.R.id.content)
-        var hit: android.view.View? = null
-        fun walk(v: android.view.View) {
+    private fun rowWithTitle(activity: SettingsActivity, title: String): View? {
+        val root = activity.findViewById<View>(android.R.id.content)
+        var hit: View? = null
+        fun walk(v: View) {
             if (hit == null && v is TextView && v.text?.toString() == title) hit = v
             if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
         }
         walk(root)
-        var cur: android.view.View? = hit
-        while (cur != null && !cur.hasOnClickListeners()) cur = cur.parent as? android.view.View
+        var cur: View? = hit
+        while (cur != null && !cur.hasOnClickListeners()) cur = cur.parent as? View
         return cur
     }
 
     private fun textsIn(dialog: AlertDialog): List<String> {
         val out = ArrayList<String>()
-        fun walk(v: android.view.View) {
+        fun walk(v: View) {
             if (v is TextView) out += v.text?.toString().orEmpty()
             if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
         }
@@ -57,56 +59,58 @@ class AboutRowTest {
         return out
     }
 
+    private fun openAbout(activity: SettingsActivity): AlertDialog {
+        rowWithTitle(activity, activity.getString(R.string.settings_about))!!.performClick()
+        return ShadowDialog.getLatestDialog() as AlertDialog
+    }
+
     @Test
-    fun `settings page has an About Twig row, and its dialog shows the project URL`() {
+    fun `settings page has an About row showing version licence statement and the upstream URL`() {
         val activity = openSettings()
-        val row = rowWithTitle(activity, activity.getString(R.string.settings_about))
-        assertNotNull("settings page is missing the About Twig row", row)
-
-        row!!.performClick()
-
-        val dialog = ShadowDialog.getLatestDialog() as? AlertDialog
-        assertNotNull("clicking it did not pop up a dialog", dialog)
-        assertTrue(
-            "dialog does not show the project URL",
-            textsIn(dialog!!).any { it.contains(SettingsActivity.PROJECT_URL) },
+        assertNotNull(
+            "settings page is missing the About row",
+            rowWithTitle(activity, activity.getString(R.string.settings_about)),
         )
+        val dialog = openAbout(activity)
+        val texts = textsIn(dialog)
+        assertTrue("dialog does not show the Twig address", texts.any { it.contains(SettingsActivity.TWIG_PROJECT_URL) })
+        assertTrue("dialog does not show the fork statement",
+            texts.any { it.contains(activity.getString(R.string.about_fork_statement)) })
+        assertEquals("GPL-3.0-only", dialog.findViewById<TextView>(R.id.license)!!.text.toString())
+        assertTrue("dialog does not show the version",
+            dialog.findViewById<TextView>(R.id.version)!!.text.toString().isNotEmpty())
+        // The fork's own address is not published yet: the label stays, the address is blank.
+        assertEquals("", dialog.findViewById<TextView>(R.id.nplore_url)!!.text.toString())
     }
 
     @Test
-    fun `Project homepage button fires an ACTION_VIEW pointing at the project URL`() {
+    fun `the upstream address copies, and no copy button appears for an empty fork address`() {
         val activity = openSettings()
-        rowWithTitle(activity, activity.getString(R.string.settings_about))!!.performClick()
-        val dialog = ShadowDialog.getLatestDialog() as AlertDialog
-
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
-        // The button callback is posted to the main looper (AlertController forwards it via Message), so nothing happens without an idle()
-        shadowOf(Looper.getMainLooper()).idle()
-
-        val started = shadowOf(activity).nextStartedActivity
-        assertNotNull("Project homepage did not start any Activity", started)
-        assertEquals(Intent.ACTION_VIEW, started.action)
-        assertEquals(SettingsActivity.PROJECT_URL, started.data?.toString())
-    }
-
-    @Test
-    fun `Copy link puts the address on the clipboard`() {
-        val activity = openSettings()
-        rowWithTitle(activity, activity.getString(R.string.settings_about))!!.performClick()
-        val dialog = ShadowDialog.getLatestDialog() as AlertDialog
-
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
-        shadowOf(Looper.getMainLooper()).idle()
-
+        val dialog = openAbout(activity)
         val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-        assertEquals(
-            SettingsActivity.PROJECT_URL,
-            cm.primaryClip?.getItemAt(0)?.text?.toString(),
-        )
+
+        dialog.findViewById<View>(R.id.copy_twig)!!.performClick()
+        assertEquals(SettingsActivity.TWIG_PROJECT_URL, cm.primaryClip?.getItemAt(0)?.text?.toString())
+
+        val copyNplore = dialog.findViewById<View>(R.id.copy_nplore)!!
+        assertEquals("an empty address must not offer a copy button", View.GONE, copyNplore.visibility)
     }
 
     @Test
-    fun `project URL matches the one in the README`() {
-        assertEquals("https://github.com/dev2ex/twig", SettingsActivity.PROJECT_URL)
+    fun `tapping the upstream address opens it`() {
+        val activity = openSettings()
+        val dialog = openAbout(activity)
+        dialog.findViewById<TextView>(R.id.twig_url)!!.performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val started = shadowOf(activity).nextStartedActivity
+        assertNotNull("the Twig address did not start any Activity", started)
+        assertEquals(Intent.ACTION_VIEW, started.action)
+        assertEquals(SettingsActivity.TWIG_PROJECT_URL, started.data?.toString())
+    }
+
+    @Test
+    fun `project URLs are the upstream and the not-yet-published fork`() {
+        assertEquals("https://github.com/dev2ex/twig", SettingsActivity.TWIG_PROJECT_URL)
+        assertEquals("", SettingsActivity.NPLORE_PROJECT_URL)
     }
 }
