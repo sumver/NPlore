@@ -981,6 +981,7 @@ class FileAdapter(
                 if (boldFolders && (node as? PaneViewModel.FileNode)?.file?.isDir == true) Typeface.BOLD
                 else Typeface.NORMAL)
             b.meta.setTextSize(TypedValue.COMPLEX_UNIT_SP, metaSp)
+            b.meta.setTypeface(null, Typeface.NORMAL)
             for (count in listOf(b.directoryCount, b.fileCount)) {
                 count.setTextSize(TypedValue.COMPLEX_UNIT_SP, metaSp)
                 // Equal slots fit the icon plus 999+ and stay fixed even when a count is hidden.
@@ -1342,6 +1343,14 @@ class FileAdapter(
                     else -> fileMeta(file)
                 },
             )
+            // The capacity line on storage roots ("35.6G/105.2G") is the row's only
+            // content besides the label, so it gets two sizes more than an ordinary meta
+            // line and bold. The reset above puts every recycled row back to metaSp and
+            // normal weight, so this stays scoped.
+            if (node.capacity != null && node.usage == null && file.scheme == "file") {
+                b.meta.setTextSize(TypedValue.COMPLEX_UNIT_SP, metaSp + 2f)
+                b.meta.setTypeface(null, Typeface.BOLD)
+            }
             // A source that cannot report a size in its listing (media server photos) is asked
             // for this row's, in the background; the answer rewrites this row's meta line only.
             if (node.capacity == null && node.usage == null) {

@@ -28,6 +28,22 @@ object Format {
     }
 
     /**
+     * Compact capacity: no space and a single-letter unit (`35.6G`). Used only on the
+     * storage-root rows, where the free/total pair sits on one line next to the label.
+     */
+    fun capacitySize(bytes: Long): String {
+        if (bytes < 1024) return "${bytes}B"
+        val units = arrayOf("K", "M", "G", "T")
+        var v = bytes / 1024.0
+        var i = 0
+        while (v >= 1024 && i < units.lastIndex) {
+            v /= 1024.0
+            i++
+        }
+        return "${sizeFmt.format(v)}${units[i]}"
+    }
+
+    /**
      * Display text for size; returns null when **unknown**, callers use that to hide the
      * whole field.
      *

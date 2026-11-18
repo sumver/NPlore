@@ -3837,7 +3837,7 @@ class PaneViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         return cached?.bytes?.let { (available, total) ->
-            str(R.string.capacity_format, Format.size(available), Format.size(total))
+            str(R.string.capacity_format, Format.capacitySize(available), Format.capacitySize(total))
         }
     }
 
