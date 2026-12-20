@@ -19,6 +19,7 @@ import android.os.Looper
 import android.util.LruCache
 import android.view.MenuItem
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -107,6 +108,11 @@ class ImageViewerActivity : TwigActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The picture must use the display-cutout strip too. Without SHORT_EDGES the window is
+        // framed below the cutout (a dead black band above the image on punch-hole phones) even
+        // when the status bar is hidden; keep the mode set before the first layout and on focus.
+        applyCutoutMode()
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         b = ActivityImageViewerBinding.inflate(layoutInflater)
         setContentView(b.root)
         applyViewerBackground()
@@ -118,6 +124,28 @@ class ImageViewerActivity : TwigActivity() {
             val density = resources.displayMetrics.density
             val side = maxOf(controlsInsets.left, controlsInsets.right) + (8 * density).roundToInt()
             b.controls.setPadding(side, b.controls.paddingTop, side, controlsPadding + controlsInsets.bottom)
+            // The image now draws into the cutout strip, so floating controls must stay clear of
+            // it: the toolbar sits below the top cutout/status inset and the loading spinner does too.
+            (b.toolbar.layoutParams as ViewGroup.MarginLayoutParams).let { lp ->
+                val top = controlsInsets.top
+                val start = controlsInsets.left
+                val end = controlsInsets.right
+                if (lp.topMargin != top || lp.marginStart != start || lp.marginEnd != end) {
+                    lp.topMargin = top
+                    lp.marginStart = start
+                    lp.marginEnd = end
+                    b.toolbar.layoutParams = lp
+                }
+            }
+            (b.loading.layoutParams as ViewGroup.MarginLayoutParams).let { lp ->
+                val top = controlsInsets.top + (10 * density).roundToInt()
+                val end = controlsInsets.right + (12 * density).roundToInt()
+                if (lp.topMargin != top || lp.marginEnd != end) {
+                    lp.topMargin = top
+                    lp.marginEnd = end
+                    b.loading.layoutParams = lp
+                }
+            }
             if (b.root.width == 0) return
             // Equal side slots and flexible gaps keep the five middle buttons centered.
             // Shrink all seven slots together when the window cannot fit 48dp buttons.
@@ -216,7 +244,18 @@ class ImageViewerActivity : TwigActivity() {
         b.image.post { redrawCurrent() }
     }
 
+    private fun applyCutoutMode() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val attrs = window.attributes
+            if (attrs.layoutInDisplayCutoutMode != WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES) {
+                attrs.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                window.attributes = attrs
+            }
+        }
+    }
+
     private fun immersive() {
+        applyCutoutMode()
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val c = WindowCompat.getInsetsController(window, window.decorView)
         c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
