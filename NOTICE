@@ -1,0 +1,22 @@
+NPlore
+======
+
+NPlore is a modified fork of Twig (https://github.com/dev2ex/twig).
+Twig is Copyright (C) 2026 vale and contributors.
+
+NPlore modifications are Copyright (C) 2026 the NPlore authors.
+
+This repository and the NPlore application are licensed under the GNU General
+Public License version 3 only (GPL-3.0-only). See LICENSE for the full license
+text, LICENSE-EXCEPTIONS.md for additional permissions and notices, and
+THIRD_PARTY.md for third-party components.
+
+Source code for this fork: https://github.com/sumver/NPlore
+Modification history and dates are recorded in the Git history of this
+repository.
+
+Major changes relative to upstream Twig include the NPlore name, launcher icon
+and monochrome theme; the searchable settings hub; the Open-with chooser; the
+properties dialog; slideshow settings and image viewer adjustments; the
+two-pane Wi-Fi share web UI; and a search shortcut toggle for the launcher
+app-icon menu.

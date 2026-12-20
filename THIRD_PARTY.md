@@ -143,6 +143,7 @@ The Classpath Exception on `desugar_jdk_libs` permits linking without the copyle
 | AndroidX `fragment-ktx` | 1.8.2 | Apache-2.0 | Panes |
 | AndroidX `lifecycle-*-ktx` | 2.8.4 | Apache-2.0 | ViewModel |
 | AndroidX `media3-exoplayer` | 1.9.0 | Apache-2.0 | Player |
+| AndroidX `exifinterface` (`androidx.exifinterface:exifinterface`) | 1.4.1 | Apache-2.0 | Additional EXIF metadata fields |
 | Apache Commons Net | 3.10.0 | Apache-2.0 | FTP |
 | Apache Commons Compress | 1.26.2 | Apache-2.0 | 7z |
 | SSHJ | 0.38.0 | Apache-2.0 | SFTP / SSH |
