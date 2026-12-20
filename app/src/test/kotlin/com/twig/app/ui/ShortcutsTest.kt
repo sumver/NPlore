@@ -1,8 +1,10 @@
 package com.twig.app.ui
 
 import android.app.Activity
+import android.app.Application
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.test.core.app.ApplicationProvider
+import com.twig.app.Prefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test
@@ -53,6 +55,21 @@ class ShortcutsTest {
                     "it in the system language instead of the app's",
                 s.shortLabel.toString(), s.longLabel.toString(),
             )
+        }
+    }
+
+    @Test
+    fun `search shortcut follows its launcher menu switch`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val act = Robolectric.buildActivity(Activity::class.java).setup().get()
+        Prefs.setLauncherShortcut(app, "search", false)
+        try {
+            Shortcuts.publish(act)
+            val published = ShortcutManagerCompat.getDynamicShortcuts(app)
+                .sortedBy { it.rank }.map { it.id }
+            assertEquals(listOf("open_music", "open_terminal"), published)
+        } finally {
+            Prefs.setLauncherShortcut(app, "search", true)
         }
     }
 }

@@ -53,6 +53,7 @@ object Shortcuts {
     /** Preference ids for "does this entry appear in the launcher menu"; see [Prefs.launcherShortcut]. */
     private const val PREF_MUSIC = "music"
     private const val PREF_TERMINAL = "terminal"
+    private const val PREF_SEARCH = "search"
     private const val ID_INSTANT_SEARCH = "open_instant_search"
 
     fun pinMusic(act: Activity) {
@@ -107,13 +108,14 @@ object Shortcuts {
             .setIntent(MainActivity.instantSearchIntent(act))
             .build()
         // Which of the NPlore-configurable entries the menu offers is a user choice
-        // (Settings → 长按应用图标). The instant-search shortcut is always present.
+        // (Settings → 长按应用图标). All three entries default on, matching upstream's
+        // default menu (Search) plus NPlore's configurable Music / Terminal entries.
         // An empty list is valid: it clears the long-press menu without touching the app
         // icon or any existing pinned shortcut.
         val enabled = ArrayList<ShortcutInfoCompat>(3)
         if (Prefs.launcherShortcut(act, PREF_MUSIC)) enabled += music
         if (Prefs.launcherShortcut(act, PREF_TERMINAL)) enabled += terminal
-        enabled += instantSearch
+        if (Prefs.launcherShortcut(act, PREF_SEARCH)) enabled += instantSearch
         // ★ Never swallow this silently: a failed publish and "never called at all" look
         // identical on the desktop (an empty menu), and every precondition of this call is
         // reported as an IllegalArgumentException — throwing it away discards the only

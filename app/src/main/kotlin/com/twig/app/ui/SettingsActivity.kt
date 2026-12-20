@@ -1014,6 +1014,14 @@ class SettingsActivity : TwigActivity() {
                 get = { Prefs.launcherShortcut(this, "terminal") },
                 set = { Prefs.setLauncherShortcut(this, "terminal", it) },
             ),
+            switchDef(
+                "launcher_search", R.string.action_search,
+                getString(R.string.settings_launcher_shortcut_desc),
+                keywords = "桌面图标 长按 快捷方式 搜索 查找 搜索设置 app icon long press shortcut launcher search find",
+                subsection = R.string.settings_section_launcher,
+                get = { Prefs.launcherShortcut(this, "search") },
+                set = { Prefs.setLauncherShortcut(this, "search", it) },
+            ),
         )
 
         // ---------- List contents ----------
