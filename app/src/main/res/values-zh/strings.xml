@@ -1397,4 +1397,12 @@
     <string name="info_image_aspect">图片比例</string>
     <string name="info_orientation_portrait">竖屏</string>
     <string name="info_orientation_landscape">横屏</string>
+    <string name="settings_search_hint">搜索设置</string>
+    <string name="settings_search_clear">清除搜索</string>
+    <string name="settings_search_empty">没有找到匹配的设置</string>
+    <string name="settings_search_empty_hint">换个关键词试试，例如主题、缓存、字体或权限。</string>
+    <string name="settings_overview_hint">按分类浏览，或直接搜索全部设置。</string>
+    <string name="settings_category_count">%1$d 项设置</string>
+    <string name="settings_category_count_one">%1$d 项设置</string>
+    <string name="settings_section_advanced_terminal">高级与终端</string>
 </resources>

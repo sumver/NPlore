@@ -1366,4 +1366,12 @@
     <string name="info_image_aspect">圖片比例</string>
     <string name="info_orientation_portrait">直向</string>
     <string name="info_orientation_landscape">橫向</string>
+    <string name="settings_search_hint">搜尋設定</string>
+    <string name="settings_search_clear">清除搜尋</string>
+    <string name="settings_search_empty">找不到符合的設定</string>
+    <string name="settings_search_empty_hint">換個關鍵字試試，例如主題、快取、字型或權限。</string>
+    <string name="settings_overview_hint">依分類瀏覽，或直接搜尋全部設定。</string>
+    <string name="settings_category_count">%1$d 項設定</string>
+    <string name="settings_category_count_one">%1$d 項設定</string>
+    <string name="settings_section_advanced_terminal">進階與終端機</string>
 </resources>
