@@ -1286,7 +1286,7 @@ class PaneFragment : Fragment() {
             setText(lastSearchPattern)
             setSelection(text.length)
         }
-        AlertDialog.Builder(requireContext())
+        val dialog = AlertDialog.Builder(requireContext())
             .setTitle(getString(R.string.strip_search))
             .setView(input)
             .setNegativeButton(R.string.dialog_cancel, null)
@@ -1296,7 +1296,11 @@ class PaneFragment : Fragment() {
                 lastSearchPattern = pattern
                 viewModel.startSearch(dir, pattern)
             }
-            .show()
+            .create()
+        // Search is a typing action: focus the field and bring up the IME as the dialog opens.
+        input.requestFocus()
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        dialog.show()
     }
 
     private fun promptSqliteSql(node: PaneViewModel.FileNode, initial: String? = null, table: String? = null) {
@@ -1362,7 +1366,7 @@ class PaneFragment : Fragment() {
             setText(initial)
             setSelection(text.length)
         }
-        AlertDialog.Builder(requireContext())
+        val dialog = AlertDialog.Builder(requireContext())
             .setTitle(listOfNotNull(getString(R.string.strip_search), table).joinToString(" · "))
             .setView(input)
             .setNegativeButton(R.string.dialog_cancel, null)
@@ -1372,7 +1376,11 @@ class PaneFragment : Fragment() {
                     lastSqliteQuery = query
                     viewModel.startSqliteSearch(node, query, table)
                 }
-            }.show()
+            }.create()
+        // SQLite table/database searches are typed too; focus + show the IME on open.
+        input.requestFocus()
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        dialog.show()
     }
 
     private fun sqliteSearchMenu(node: SqliteSearchNode) {
