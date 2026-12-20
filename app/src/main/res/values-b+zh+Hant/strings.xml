@@ -1461,4 +1461,5 @@ Backspace 返回上一層，F2 重新命名，Delete 刪除，F5 重新整理。
     <string name="open_text">文本檢視</string>
     <string name="open_video">影片播放</string>
     <string name="sqlite_open_as">以 SQLite 開啟</string>
+    <string name="about_nplore_website">NPlore 官網：</string>
 </resources>

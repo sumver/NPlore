@@ -1548,4 +1548,5 @@ Backspace goes up, F2 renames, Delete deletes, F5 refreshes.</string>
     <string name="open_text">View as text</string>
     <string name="open_video">View as video</string>
     <string name="sqlite_open_as">Open as SQLite</string>
+    <string name="about_nplore_website">NPlore website:</string>
 </resources>

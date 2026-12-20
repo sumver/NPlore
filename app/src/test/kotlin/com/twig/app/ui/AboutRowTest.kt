@@ -60,57 +60,72 @@ class AboutRowTest {
     }
 
     private fun openAbout(activity: SettingsActivity): AlertDialog {
-        rowWithTitle(activity, activity.getString(R.string.settings_about))!!.performClick()
+        rowWithTitle(activity, activity.getString(R.string.settings_section_about))!!.performClick()
         return ShadowDialog.getLatestDialog() as AlertDialog
     }
 
     @Test
-    fun `settings page has an About row showing version licence statement and the upstream URL`() {
+    fun `settings page has an About row showing version licence statement and the project URLs`() {
         val activity = openSettings()
         assertNotNull(
             "settings page is missing the About row",
-            rowWithTitle(activity, activity.getString(R.string.settings_about)),
+            rowWithTitle(activity, activity.getString(R.string.settings_section_about)),
         )
         val dialog = openAbout(activity)
         val texts = textsIn(dialog)
         assertTrue("dialog does not show the Twig address", texts.any { it.contains(SettingsActivity.TWIG_PROJECT_URL) })
+        assertTrue("dialog does not show the NPlore project address",
+            texts.any { it.contains(SettingsActivity.NPLORE_PROJECT_URL) })
+        assertTrue("dialog does not show the NPlore website address",
+            texts.any { it.contains(SettingsActivity.NPLORE_WEBSITE_URL) })
         assertTrue("dialog does not show the fork statement",
             texts.any { it.contains(activity.getString(R.string.about_fork_statement)) })
         assertEquals("GPL-3.0-only", dialog.findViewById<TextView>(R.id.license)!!.text.toString())
         assertTrue("dialog does not show the version",
             dialog.findViewById<TextView>(R.id.version)!!.text.toString().isNotEmpty())
-        // The fork's own address is not published yet: the label stays, the address is blank.
-        assertEquals("", dialog.findViewById<TextView>(R.id.nplore_url)!!.text.toString())
+        assertEquals(SettingsActivity.NPLORE_PROJECT_URL,
+            dialog.findViewById<TextView>(R.id.nplore_url)!!.text.toString())
+        assertEquals(SettingsActivity.NPLORE_WEBSITE_URL,
+            dialog.findViewById<TextView>(R.id.nplore_website_url)!!.text.toString())
     }
 
     @Test
-    fun `the upstream address copies, and no copy button appears for an empty fork address`() {
+    fun `each project address copies its own link`() {
         val activity = openSettings()
         val dialog = openAbout(activity)
         val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
 
         dialog.findViewById<View>(R.id.copy_twig)!!.performClick()
         assertEquals(SettingsActivity.TWIG_PROJECT_URL, cm.primaryClip?.getItemAt(0)?.text?.toString())
-
-        val copyNplore = dialog.findViewById<View>(R.id.copy_nplore)!!
-        assertEquals("an empty address must not offer a copy button", View.GONE, copyNplore.visibility)
+        dialog.findViewById<View>(R.id.copy_nplore)!!.performClick()
+        assertEquals(SettingsActivity.NPLORE_PROJECT_URL, cm.primaryClip?.getItemAt(0)?.text?.toString())
+        dialog.findViewById<View>(R.id.copy_nplore_website)!!.performClick()
+        assertEquals(SettingsActivity.NPLORE_WEBSITE_URL, cm.primaryClip?.getItemAt(0)?.text?.toString())
     }
 
     @Test
-    fun `tapping the upstream address opens it`() {
-        val activity = openSettings()
-        val dialog = openAbout(activity)
-        dialog.findViewById<TextView>(R.id.twig_url)!!.performClick()
-        shadowOf(Looper.getMainLooper()).idle()
-        val started = shadowOf(activity).nextStartedActivity
-        assertNotNull("the Twig address did not start any Activity", started)
-        assertEquals(Intent.ACTION_VIEW, started.action)
-        assertEquals(SettingsActivity.TWIG_PROJECT_URL, started.data?.toString())
+    fun `tapping each project address opens it`() {
+        val links = listOf(
+            R.id.twig_url to SettingsActivity.TWIG_PROJECT_URL,
+            R.id.nplore_url to SettingsActivity.NPLORE_PROJECT_URL,
+            R.id.nplore_website_url to SettingsActivity.NPLORE_WEBSITE_URL,
+        )
+        for ((id, url) in links) {
+            val activity = openSettings()
+            val dialog = openAbout(activity)
+            dialog.findViewById<TextView>(id)!!.performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            val started = shadowOf(activity).nextStartedActivity
+            assertNotNull("address $url did not start any Activity", started)
+            assertEquals(Intent.ACTION_VIEW, started.action)
+            assertEquals(url, started.data?.toString())
+        }
     }
 
     @Test
-    fun `project URLs are the upstream and the not-yet-published fork`() {
+    fun `project URLs are the upstream fork and website`() {
         assertEquals("https://github.com/dev2ex/twig", SettingsActivity.TWIG_PROJECT_URL)
-        assertEquals("", SettingsActivity.NPLORE_PROJECT_URL)
+        assertEquals("https://github.com/sumver/NPlore", SettingsActivity.NPLORE_PROJECT_URL)
+        assertEquals("https://nplore.sumver.cn", SettingsActivity.NPLORE_WEBSITE_URL)
     }
 }

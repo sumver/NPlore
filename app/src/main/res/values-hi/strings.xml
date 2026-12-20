@@ -1462,4 +1462,5 @@ Backspace ऊपर, F2 नाम, Delete हटाना, F5 रीफ़्र
     <string name="open_text">टेक्स्ट के रूप में देखें</string>
     <string name="open_video">वीडियो के रूप में देखें</string>
     <string name="sqlite_open_as">SQLite के रूप में खोलें</string>
+    <string name="about_nplore_website">NPlore website:</string>
 </resources>

@@ -1462,4 +1462,5 @@ Retroceso sube, F2 renombra, Supr borra, F5 recarga.</string>
     <string name="open_text">Ver como texto</string>
     <string name="open_video">Ver como vídeo</string>
     <string name="sqlite_open_as">Abrir como SQLite</string>
+    <string name="about_nplore_website">NPlore website:</string>
 </resources>

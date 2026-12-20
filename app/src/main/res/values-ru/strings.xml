@@ -1498,4 +1498,5 @@ Backspace — вверх, F2 — переименовать, Delete — удал
     <string name="open_text">Посмотреть как текст</string>
     <string name="open_video">Посмотреть как видео</string>
     <string name="sqlite_open_as">Открыть как SQLite</string>
+    <string name="about_nplore_website">NPlore website:</string>
 </resources>

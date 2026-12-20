@@ -1462,4 +1462,5 @@ Rücktaste = eine Ebene höher, F2 = umbenennen, Entf = löschen, F5 = neu laden
     <string name="open_text">Als Text anzeigen</string>
     <string name="open_video">Als Video anzeigen</string>
     <string name="sqlite_open_as">Als SQLite öffnen</string>
+    <string name="about_nplore_website">NPlore website:</string>
 </resources>

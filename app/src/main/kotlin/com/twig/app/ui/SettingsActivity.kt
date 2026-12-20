@@ -121,13 +121,8 @@ class SettingsActivity : TwigActivity() {
         private const val PRIV_TAG = "twig-priv"
 
         const val TWIG_PROJECT_URL = "https://github.com/dev2ex/twig"
-
-        /**
-         * Deliberately empty for now: the fork has no public repository yet, so the About
-         * dialog shows the label with no address and no copy button. Fill this in when the
-         * repository goes public — nothing else needs to change.
-         */
-        const val NPLORE_PROJECT_URL = ""
+        const val NPLORE_PROJECT_URL = "https://github.com/sumver/NPlore"
+        const val NPLORE_WEBSITE_URL = "https://nplore.sumver.cn"
 
         private const val CAT_APPEARANCE = "appearance"
         private const val CAT_LAYOUT = "layout"

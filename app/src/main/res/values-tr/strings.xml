@@ -1462,4 +1462,5 @@ Backspace yukarı, F2 yeniden adlandır, Delete sil, F5 yenile.</string>
     <string name="open_text">Metin olarak görüntüle</string>
     <string name="open_video">Video olarak görüntüle</string>
     <string name="sqlite_open_as">SQLite olarak aç</string>
+    <string name="about_nplore_website">NPlore website:</string>
 </resources>

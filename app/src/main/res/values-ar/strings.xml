@@ -1466,4 +1466,5 @@ Backspace للأعلى، F2 لإعادة التسمية، Delete للحذف، F5
     <string name="open_text">عرض كنص</string>
     <string name="open_video">عرض كفيديو</string>
     <string name="sqlite_open_as">فتح كقاعدة SQLite</string>
+    <string name="about_nplore_website">NPlore website:</string>
 </resources>

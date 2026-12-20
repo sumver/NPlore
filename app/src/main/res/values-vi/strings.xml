@@ -1461,4 +1461,5 @@ Backspace lên trên, F2 đổi tên, Delete xóa, F5 tải lại.</string>
     <string name="open_text">Xem dạng văn bản</string>
     <string name="open_video">Xem dạng video</string>
     <string name="sqlite_open_as">Mở dưới dạng SQLite</string>
+    <string name="about_nplore_website">NPlore website:</string>
 </resources>

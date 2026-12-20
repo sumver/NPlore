@@ -1462,4 +1462,5 @@ Backspace naik, F2 ganti nama, Delete hapus, F5 muat ulang.</string>
     <string name="open_text">Lihat sebagai teks</string>
     <string name="open_video">Lihat sebagai video</string>
     <string name="sqlite_open_as">Buka sebagai SQLite</string>
+    <string name="about_nplore_website">NPlore website:</string>
 </resources>
