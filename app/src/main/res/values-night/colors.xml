@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Dark theme: only overrides the colors that change with the theme; brand green is kept -->
-    <color name="primary">#2E7D32</color>
-    <color name="palette_primary_dark">#102A12</color>
-    <color name="accent">#66BB6A</color>
+    <!-- Dark theme: only overrides the colors that change with the theme.
+         NPlore ink flips to light ink so the action-strip icons, links and controls stay legible on dark surfaces. -->
+    <color name="primary">#F5F5F5</color>
+    <color name="palette_primary_dark">#000000</color>
+    <color name="accent">#E0E0E0</color>
     <color name="palette_bg">#121212</color>
     <color name="palette_surface">#1E1E1E</color>
     <color name="palette_dialog">#2B2B2B</color>
@@ -11,13 +12,13 @@
     <color name="text_secondary">#9E9E9E</color>
     <color name="row_meta">#C6C6C6</color>
     <color name="palette_divider">#303030</color>
-    <color name="selected">#1B3A1E</color>
+    <color name="selected">#333333</color>
     <color name="folder">#FBC02D</color>
     <color name="white">#FFFFFF</color>
     <color name="palette_bar">#262626</color>
-    <color name="palette_toolbar">#1C1C1C</color>
-    <color name="action_text">#66BB6A</color>
-    <!-- Active pane path bar: dark theme uses a neutral gray (no brand green), brightened so it is clearly distinct from the pane background;
+    <color name="palette_toolbar">#111111</color>
+    <color name="action_text">#F5F5F5</color>
+    <!-- Active pane path bar: dark theme uses a neutral gray, brightened so it is clearly distinct from the pane background;
          inactive is close to the bar's background color -->
     <color name="palette_path_bar_active">#3D3D3D</color>
     <color name="palette_path_bar">#262626</color>

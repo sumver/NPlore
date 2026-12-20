@@ -1,13 +1,18 @@
 package com.twig.app.ui
 
 import android.content.ComponentName
+import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.ResolveInfo
+import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.GestureDetector
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -15,12 +20,15 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.ArrayAdapter
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
@@ -57,6 +65,7 @@ import com.twig.app.databinding.DialogConflictBinding
 import com.twig.app.databinding.DialogCopyProgressBinding
 import com.twig.app.databinding.DialogProgressTitleBinding
 import com.twig.app.databinding.FragmentPaneBinding
+import com.twig.app.databinding.ItemInfoCardBinding
 import com.twig.core.CopyEngine
 import com.twig.fs.archive.ArchiveWriter
 import com.twig.core.FsException
@@ -1589,6 +1598,212 @@ class PaneFragment : Fragment() {
         }
     }
 
+    /**
+     * Long-press → Properties: show the property card in a **dialog** (Basic / Hash / Unix).
+     *
+     * It is the very same [FileAdapter.InfoVH] view and property state as the inline card, so
+     * the content, directory stats, hash button and copy-name / copy-path spans behave exactly
+     * as before. The difference is only where the card lives: [PaneViewModel.openInfoDialog]
+     * keeps it **out of the tree**, so the list behind the dialog does not change. A card that
+     * was already open inline stays open and reappears when the dialog closes.
+     */
+    private fun showPropertiesDialog(file: XFile) {
+        val ctx = requireContext()
+        val activity = activity as? androidx.appcompat.app.AppCompatActivity ?: return
+        val wasInline = viewModel.infoCardOpen(file)
+        val first = viewModel.openInfoDialog(file)
+        // A throwaway adapter supplies the card's interactions (tab strip, hash button, ✕)
+        // and text metrics; its list is never rendered — only the one InfoVH it creates is.
+        var dialog: AlertDialog? = null
+        val cards = FileAdapter(
+            density = Prefs.density(ctx),
+            textSize = Prefs.textSize(ctx),
+            onClick = { n -> if (n is PaneViewModel.InfoNode) dialog?.dismiss() },
+            onLongClick = {},
+            onSelectionChanged = {},
+            onInfoTab = { n, idx -> viewModel.selectInfoDialogTab(n, idx) },
+            onInfoHash = { n -> viewModel.computeHash(n) },
+        )
+        val card = cards.InfoVH(ItemInfoCardBinding.inflate(LayoutInflater.from(ctx)))
+        val dpi = resources.displayMetrics.density
+        // Header: thumbnail on the left; name and path on the right, each with its own copy
+        // button. It lives inside the dialog view (not as the window title) so the thumbnail's
+        // left edge lines up exactly with the info box below: container padding 8dp + the
+        // card's own 4dp start padding is mirrored by this 4dp start padding.
+        val ripple = TypedValue().also {
+            ctx.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, it, true)
+        }.resourceId
+        fun copyButton(value: () -> String) = ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_copy)
+            imageTintList = android.content.res.ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.primary))
+            contentDescription = getString(R.string.strip_copy)
+            val pad = (8 * dpi).toInt()
+            setPadding(pad, pad, pad, pad)
+            if (ripple != 0) setBackgroundResource(ripple)
+            setOnClickListener {
+                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("twig", value()))
+                // Android 13+ shows the system's own copy confirmation.
+                if (Build.VERSION.SDK_INT < 33) toast(getString(R.string.info_copied))
+            }
+        }
+        fun headerText(text: String, sp: Float, color: Int, bold: Boolean, lines: Int,
+            ellipsize: android.text.TextUtils.TruncateAt): TextView = TextView(ctx).apply {
+            this.text = text
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+            setTextColor(ContextCompat.getColor(ctx, color))
+            if (bold) typeface = Typeface.DEFAULT_BOLD
+            maxLines = lines
+            this.ellipsize = ellipsize
+        }
+        fun infoLine(text: String, sp: Float, color: Int, bold: Boolean, lines: Int,
+            ellipsize: android.text.TextUtils.TruncateAt, value: () -> String) = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(headerText(text, sp, color, bold, lines, ellipsize),
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(copyButton(value), LinearLayout.LayoutParams((36 * dpi).toInt(), (36 * dpi).toInt()))
+        }
+        val header = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding((4 * dpi).toInt(), (10 * dpi).toInt(), (4 * dpi).toInt(), (10 * dpi).toInt())
+        }
+        val icon = ThumbnailImageView(ctx)
+        header.addView(icon, LinearLayout.LayoutParams((48 * dpi).toInt(), (48 * dpi).toInt()).apply {
+            marginEnd = (12 * dpi).toInt()
+        })
+        // Same icon + thumbnail pipeline as a tree row; one rebind lets an extensionless
+        // file pick up the type its bind-time sniff produced.
+        var typedOnce = false
+        fun bindIcon() {
+            icon.resetThumbnail()
+            icon.symbolicLink = file.isSymbolicLink
+            FileIcons.bind(icon, file) {
+                if (!typedOnce) {
+                    typedOnce = true
+                    bindIcon()
+                }
+            }
+            Thumbs.bind(icon, file)
+        }
+        bindIcon()
+        val textCol = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            // Both lines wrap to two rows; END ellipsis (MIDDLE is single-line only).
+            addView(infoLine(file.name.ifBlank { getString(R.string.file_info) }, 17f,
+                R.color.text_primary, true, 2, android.text.TextUtils.TruncateAt.END) { file.name })
+            addView(infoLine(file.path, 12f, R.color.text_secondary, false, 2,
+                android.text.TextUtils.TruncateAt.END) { file.path },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (2 * dpi).toInt() })
+        }
+        header.addView(textCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+
+        // Dialog-style tabs: equal-width cells with an underline for the current page, drawn
+        // above the scrolling card. The card's own tree-style tab strip is hidden (see render).
+        val tabRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        val tabDivider = View(ctx).apply {
+            setBackgroundColor(ContextCompat.getColor(ctx, R.color.palette_divider))
+        }
+        val scroll = CappedScrollView(ctx, (resources.displayMetrics.heightPixels * 0.68f).toInt()).apply {
+            addView(card.itemView)
+        }
+        val column = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(header, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(tabRow, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(tabDivider, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, (1 * dpi).toInt().coerceAtLeast(1)))
+            addView(scroll)
+        }
+        val container = FrameLayout(ctx).apply {
+            setPadding((8 * dpi).toInt(), (8 * dpi).toInt(), (8 * dpi).toInt(), (8 * dpi).toInt())
+            addView(column)
+        }
+
+        fun renderTabs(node: PaneViewModel.InfoNode) {
+            val details = node.details
+            val titles = if (details == null) emptyList()
+            else com.twig.app.FileInfo.tabs(ctx, node.file, details).map { it.title }
+            if (titles.isEmpty()) {
+                tabRow.visibility = View.GONE
+                tabDivider.visibility = View.GONE
+                return
+            }
+            tabRow.visibility = View.VISIBLE
+            tabDivider.visibility = View.VISIBLE
+            tabRow.removeAllViews()
+            val activeColor = ContextCompat.getColor(ctx, R.color.primary)
+            val idleColor = ContextCompat.getColor(ctx, R.color.text_secondary)
+            val current = node.tab.coerceIn(0, titles.lastIndex)
+            titles.forEachIndexed { index, title ->
+                val on = index == current
+                val cell = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    if (!on) setOnClickListener { viewModel.selectInfoDialogTab(node, index) }
+                }
+                cell.addView(TextView(ctx).apply {
+                    text = title
+                    gravity = Gravity.CENTER
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                    setTextColor(if (on) activeColor else idleColor)
+                    typeface = if (on) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                    setPadding(0, (10 * dpi).toInt(), 0, (10 * dpi).toInt())
+                }, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+                cell.addView(View(ctx).apply {
+                    setBackgroundColor(if (on) activeColor else android.graphics.Color.TRANSPARENT)
+                }, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, (2 * dpi).toInt().coerceAtLeast(1)))
+                tabRow.addView(cell)
+            }
+        }
+
+        // Only rebind when the card's own state changed: the dialog flow also emits when the
+        // tree rebuilds for unrelated reasons (directory counts, selection …).
+        var shown: PaneViewModel.InfoNode? = null
+        fun render(node: PaneViewModel.InfoNode) {
+            val last = shown
+            if (last != null && last.tab == node.tab && last.details === node.details &&
+                last.hashing == node.hashing && last.hashRows === node.hashRows &&
+                last.dirStat === node.dirStat && last.scanning == node.scanning) return
+            shown = node
+            cards.indentOffset = (node.depth - 1).coerceAtLeast(0).toFloat()
+            card.bind(node)
+            // The dialog owns the tab strip; the card's internal one is a tree decoration.
+            card.itemView.findViewById<View>(R.id.tab_bar)?.visibility = View.GONE
+            renderTabs(node)
+        }
+        render(first)
+
+        val dlg = AlertDialog.Builder(activity)
+            .setView(container)
+            .setNegativeButton(R.string.dialog_close, null)
+            .create()
+        dialog = dlg
+        val job = lifecycleScope.launch {
+            viewModel.infoDialog.collect { node ->
+                if (node == null) {
+                    dialog?.takeIf { it.isShowing }?.dismiss()
+                } else {
+                    render(node)
+                }
+            }
+        }
+        dlg.setOnDismissListener {
+            job.cancel()
+            // Restore a card that was already open inline; otherwise drop what we opened.
+            viewModel.closeInfoDialog(file, keepInline = wasInline)
+            if (propertiesDialog === dlg) propertiesDialog = null
+        }
+        propertiesDialog = dlg
+        dlg.show()
+    }
+
     data class StripActions(
         val create: Boolean = false,
         val copy: Boolean = false,
@@ -2324,6 +2539,9 @@ class PaneFragment : Fragment() {
     private var sqliteCellJob: kotlinx.coroutines.Job? = null
     private val saveAsDialog = SaveAsDialog(this)
 
+    /** The Properties dialog (menu entry); dismissed with the view so its card is released. */
+    private var propertiesDialog: AlertDialog? = null
+
     private fun exportSqliteCsv(node: SqliteNode) {
         val columns = node.state.table.visibleColumns.map { it.name }
         val selected = BooleanArray(columns.size) { true }
@@ -2528,7 +2746,7 @@ class PaneFragment : Fragment() {
                 performDelete(listOf(file))
             }
         }
-        quick.item(getString(R.string.file_info), R.drawable.ic_info) { viewModel.toggleInfo(node) }
+        quick.item(getString(R.string.file_info), R.drawable.ic_info) { showPropertiesDialog(node.file) }
         return quick
     }
 
@@ -2589,7 +2807,7 @@ class PaneFragment : Fragment() {
             actions.item(getString(R.string.action_refresh_thumb), R.drawable.ic_file_image) { refreshThumb(listOf(file)) }
             return actions
         }
-        actions.item(getString(R.string.file_info), R.drawable.ic_info) { viewModel.toggleInfo(node) }
+        actions.item(getString(R.string.file_info), R.drawable.ic_info) { showPropertiesDialog(node.file) }
         actions.item(getString(R.string.action_select), R.drawable.ic_sel_check) { adapter.toggleSelection(node) }
         if (!file.canRead) return actions // A deleted symlink can be inspected/restored, never followed.
         if (file.isDir || Thumbs.canThumb(file)) {
@@ -3022,7 +3240,7 @@ class PaneFragment : Fragment() {
                 adapter.toggleChildrenSelection(node)
             }
         }
-        actions.item(getString(R.string.file_info), R.drawable.ic_info) { viewModel.toggleInfo(target) }
+        actions.item(getString(R.string.file_info), R.drawable.ic_info) { showPropertiesDialog(target) }
         actions.item(getString(R.string.action_refresh), R.drawable.ic_refresh, run = refresh)
         if (target.isWritableDir()) {
             actions.item(getString(R.string.action_new_folder), R.drawable.ic_new_folder) {
@@ -3594,6 +3812,10 @@ class PaneFragment : Fragment() {
     override fun onDestroyView() {
         renderedPath = null
         pathSegmentTouch = null
+        // A Properties dialog left open while the view goes away must release the card it
+        // opened in the ViewModel (the VM survives a configuration change).
+        propertiesDialog?.dismiss()
+        propertiesDialog = null
         saveAsDialog.destroy()
         treeIndentation?.dispose()
         treeIndentation = null
@@ -3627,5 +3849,16 @@ class PaneFragment : Fragment() {
                 putString(ARG_LOCK_LABEL, label)
             }
         }
+    }
+}
+
+/**
+ * ScrollView for the Properties dialog: takes at most [maxHeight] px, so a card with many
+ * app groups or media fields scrolls instead of growing past the screen. Shorter cards still
+ * wrap to their own height.
+ */
+private class CappedScrollView(context: Context, private val maxHeight: Int) : ScrollView(context) {
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(maxHeight, MeasureSpec.AT_MOST))
     }
 }

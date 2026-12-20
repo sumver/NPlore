@@ -1,31 +1,29 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- A thin branch with two leaves, echoing "Twig".
-         The branch and leaves are scaled via the group, so resizing only requires editing one place;
-         ★ if you change this, ic_launcher_foreground / _monochrome must follow. -->
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+    <!-- NPlore icon: the original/simple Twin Pane N (no file rows, no arrow), traced from
+         NPlore-logo/_work/archive/a-twin-pane-plain-v1.svg.
+         Legacy launcher icon (API < 26): ink mark on a white rounded tile.
+         ★ ic_launcher_foreground / ic_launcher_monochrome / ic_notification draw the same
+         geometry for their own canvases; keep all four in sync. -->
     <path
-        android:fillColor="#2E7D32"
-        android:pathData="M24,0h60a24,24 0 0 1 24,24v60a24,24 0 0 1 -24,24h-60a24,24 0 0 1 -24,-24v-60a24,24 0 0 1 24,-24z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M58,0 H198 A58,58 0 0,1 256,58 V198 A58,58 0 0,1 198,256 H58 A58,58 0 0,1 0,198 V58 A58,58 0 0,1 58,0 Z" />
     <group
-        android:pivotX="53"
-        android:pivotY="59"
-        android:scaleX="0.85"
-        android:scaleY="0.85"
-        android:translateX="1"
-        android:translateY="3">
+        android:pivotX="128"
+        android:pivotY="128"
+        android:scaleX="0.92"
+        android:scaleY="0.92">
         <path
-            android:strokeColor="#E8F5E9"
-            android:strokeWidth="5"
-            android:strokeLineCap="round"
-            android:pathData="M54,90 C50,74 50,58 56,32" />
+            android:fillColor="#111111"
+            android:pathData="M41.5,82.5 L173.5,214.5 L214.5,173.5 L82.5,41.5 Z" />
         <path
-            android:fillColor="#81C784"
-            android:pathData="M52,68 C40,68 27,59 23,42 C40,40 50,53 52,68 Z" />
+            android:fillColor="#111111"
+            android:pathData="M54,22 H70 A26,26 0 0,1 96,48 V184 A26,26 0 0,1 70,210 H54 A26,26 0 0,1 28,184 V48 A26,26 0 0,1 54,22 Z" />
         <path
-            android:fillColor="#A5D6A7"
-            android:pathData="M53,55 C66,53 79,44 83,27 C66,26 55,39 53,55 Z" />
+            android:fillColor="#111111"
+            android:pathData="M186,46 H202 A26,26 0 0,1 228,72 V208 A26,26 0 0,1 202,234 H186 A26,26 0 0,1 160,208 V72 A26,26 0 0,1 186,46 Z" />
     </group>
 </vector>

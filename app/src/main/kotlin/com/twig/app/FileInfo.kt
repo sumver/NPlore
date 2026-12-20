@@ -5,7 +5,29 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
-import android.media.ExifInterface
+import androidx.exifinterface.media.ExifInterface
+import androidx.exifinterface.media.ExifInterface.TAG_COLOR_SPACE
+import androidx.exifinterface.media.ExifInterface.TAG_DATETIME
+import androidx.exifinterface.media.ExifInterface.TAG_DATETIME_ORIGINAL
+import androidx.exifinterface.media.ExifInterface.TAG_DIGITAL_ZOOM_RATIO
+import androidx.exifinterface.media.ExifInterface.TAG_EXPOSURE_BIAS_VALUE
+import androidx.exifinterface.media.ExifInterface.TAG_EXPOSURE_MODE
+import androidx.exifinterface.media.ExifInterface.TAG_EXPOSURE_TIME
+import androidx.exifinterface.media.ExifInterface.TAG_F_NUMBER
+import androidx.exifinterface.media.ExifInterface.TAG_FLASH
+import androidx.exifinterface.media.ExifInterface.TAG_FOCAL_LENGTH
+import androidx.exifinterface.media.ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM
+import androidx.exifinterface.media.ExifInterface.TAG_GPS_ALTITUDE
+import androidx.exifinterface.media.ExifInterface.TAG_GPS_ALTITUDE_REF
+import androidx.exifinterface.media.ExifInterface.TAG_GPS_DATESTAMP
+import androidx.exifinterface.media.ExifInterface.TAG_GPS_TIMESTAMP
+import androidx.exifinterface.media.ExifInterface.TAG_ISO_SPEED_RATINGS
+import androidx.exifinterface.media.ExifInterface.TAG_LENS_MODEL
+import androidx.exifinterface.media.ExifInterface.TAG_MAKE
+import androidx.exifinterface.media.ExifInterface.TAG_MAX_APERTURE_VALUE
+import androidx.exifinterface.media.ExifInterface.TAG_MODEL
+import androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION
+import androidx.exifinterface.media.ExifInterface.TAG_WHITE_BALANCE
 import android.media.MediaMetadataRetriever
 import android.media.MediaDataSource
 import android.os.Build
@@ -36,6 +58,8 @@ object FileInfo {
         val rows: List<Pair<String, String>>,
         val appGroups: List<AppDetails.Group> = emptyList(),
         val loading: Boolean = false,
+        /** Row index that starts a new block (a hairline is drawn above it); the dialog uses it for merged Media rows. */
+        val dividerBefore: Int? = null,
     )
     data class Details(val sections: List<Section>, val error: String? = null)
 
@@ -52,6 +76,56 @@ object FileInfo {
             if (!selection && !file.isDir && file.canRead) add(Tab(s(ctx, R.string.info_tab_hash), null))
             addAll(pages.filter { it.title == unixTitle })
         }
+    }
+
+    /**
+     * The dialog puts Basic plus the media-ish sections (Media for audio/video, Image for
+     * photo EXIF, App for APK / installed apps) in one first tab: a properties popup reads
+     * as "everything about the file". The merged rows are appended under a hairline
+     * ([Section.dividerBefore]); the name and path rows are dropped — the dialog's header
+     * carries the thumbnail, the name and the path, each with its own copy button. The
+     * inline card keeps the sections split.
+     */
+    fun mergeForDialog(ctx: Context, details: Details): Details {
+        val basicTitle = s(ctx, R.string.info_section_basic)
+        val mergeTitles = setOf(
+            s(ctx, R.string.info_section_media),
+            s(ctx, R.string.info_section_image),
+            s(ctx, R.string.info_section_app),
+        )
+        val headerLabels = setOf(s(ctx, R.string.info_name), s(ctx, R.string.info_path))
+        val basicIndex = details.sections.indexOfFirst { it.title == basicTitle }
+        val merged = if (basicIndex >= 0) {
+            val basic = details.sections[basicIndex]
+            // Loading placeholders (or probes that found nothing) are not merged: the dialog
+            // shows the basic rows right away and gains the media block when it lands.
+            val extras = details.sections.filterIndexed { i, s -> i != basicIndex && s.title in mergeTitles }
+                .filter { it.rows.isNotEmpty() || it.appGroups.isNotEmpty() }
+            // The merged sections repeat some basic labels (EXIF 修改时间 next to the file's
+            // own): the detailed value wins, the basic one is dropped instead of showing twice.
+            val extraLabels = extras.flatMapTo(HashSet()) { s -> s.rows.map { it.first } }
+            val basicRows = basic.rows.filterNot { it.first in headerLabels || it.first in extraLabels }
+            if (extras.isEmpty()) {
+                basic.copy(rows = basicRows)
+            } else {
+                basic.copy(
+                    rows = basicRows + extras.flatMap { it.rows },
+                    appGroups = basic.appGroups + extras.flatMap { it.appGroups },
+                    dividerBefore = basicRows.size,
+                )
+            }
+        } else null
+        return Details(
+            details.sections.mapIndexedNotNull { i, section ->
+                when {
+                    section.title in mergeTitles -> null
+                    i == basicIndex -> merged
+                        ?: section.copy(rows = section.rows.filterNot { it.first in headerLabels })
+                    else -> section
+                }
+            },
+            details.error,
+        )
     }
 
     /** Aggregate fields use the same Basic tab and row renderer as single-item properties. */
@@ -239,62 +313,306 @@ object FileInfo {
      * inside `loadAttributes` → properties are empty. The symptom is "no EXIF on server-side
      * images". `ByteArrayInputStream.available()` always equals the remaining bytes, so it
      * always fills.
-     * Width / height decoding reuses those same bytes: the head is enough for the SOF, no
-     * need to open another stream.
+     * Width / height decoding reuses those same bytes. The head is normally enough for the
+     * SOF, but MIUI camera photos pack ~0.7 MB of APP4 segments ahead of it — for those the
+     * read grows on the same stream ([jpegNeedsMore]), up to [IMAGE_HEAD_MAX].
      */
     private fun imageHead(file: XFile): ByteArray {
         val cap = if (file.size in 1 until IMAGE_HEAD_CAP.toLong()) file.size.toInt() else IMAGE_HEAD_CAP
         return FsRegistry.of(file).openInput(file).use { ins ->
-            val buf = ByteArray(cap)
-            var off = 0
-            while (off < cap) {
-                val n = ins.read(buf, off, cap - off)
-                if (n < 0) break
-                off += n
+            var buf = readFully(ins, ByteArray(cap), 0)
+            // MIUI camera photos carry ~0.7 MB of APP4 segments before the SOF, so the 256 KB
+            // head never reaches the dimensions. Extend the read on the **same stream** only
+            // when the marker scan proves the SOF is still ahead — ordinary images never
+            // trigger the second read.
+            if (isJpeg(buf) && jpegNeedsMore(buf) && file.size > buf.size) {
+                val max = minOf(file.size.toInt(), IMAGE_HEAD_MAX)
+                val grown = ByteArray(max)
+                System.arraycopy(buf, 0, grown, 0, buf.size) // keep the head already read
+                buf = readFully(ins, grown, buf.size)
             }
-            if (off == cap) buf else buf.copyOf(off)
+            buf
         }
+    }
+
+    private fun isJpeg(buf: ByteArray): Boolean =
+        buf.size > 1 && buf[0] == 0xFF.toByte() && buf[1] == 0xD8.toByte()
+
+    /**
+     * True when a JPEG's marker scan ran past the buffer without reaching a SOF or the SOS:
+     * the segments simply continue, so more head bytes would find the dimensions.
+     */
+    private fun jpegNeedsMore(buf: ByteArray): Boolean {
+        var i = 2
+        while (i + 4 <= buf.size) {
+            if (buf[i] != 0xFF.toByte()) return false // broken stream, more data would not help
+            val marker = buf[i + 1].toInt() and 0xFF
+            if (marker == 0xFF) { i++; continue } // fill bytes
+            if (marker == 0xD8 || marker == 0x01 || marker in 0xD0..0xD7) { i += 2; continue }
+            val len = ((buf[i + 2].toInt() and 0xFF) shl 8) or (buf[i + 3].toInt() and 0xFF)
+            if (len < 2) return false
+            if (marker == 0xC0 || marker == 0xC1 || marker == 0xC2) return false // SOF reached
+            if (marker == 0xDA) return false // SOS: scan data begins, nothing useful ahead
+            if (i + 2 + len > buf.size) return true // segment runs past the buffer
+            i += 2 + len
+        }
+        return true
+    }
+
+    /** Fills [buf] sequentially from [from]; short reads (EOF) trim the result. */
+    private fun readFully(ins: java.io.InputStream, buf: ByteArray, from: Int): ByteArray {
+        var off = from
+        while (off < buf.size) {
+            val n = ins.read(buf, off, buf.size - off)
+            if (n < 0) break
+            off += n
+        }
+        return if (off == buf.size) buf else buf.copyOf(off)
     }
 
     /** EXIF (APP1 single-segment limit 64KB) + JPEG SOF all fit within this; for files smaller than the cap, the read returns the whole file. */
     private const val IMAGE_HEAD_CAP = 256 * 1024
 
+    /** MIUI-style heads pack hundreds of KB of APP segments ahead of the SOF; extend up to this. */
+    private const val IMAGE_HEAD_MAX = 2 * 1024 * 1024
+
+    private const val EXIF_LOG_TAG = "TwigExif"
+
     private fun exif(ctx: Context, file: XFile): Section? {
-        val rows = ArrayList<Pair<String, String>>()
         val head = runCatching { imageHead(file) }.getOrNull() ?: return null
+        val rows = ArrayList<Pair<String, String>>()
+        // The photo-inspector field set: everything the file carries is shown, the rest "-" —
+        // a fixed grid beats rows that appear and disappear shot to shot.
+        fun add(label: String, value: String?) {
+            rows += label to (value ?: "-")
+        }
+        var imgW = 0
+        var imgH = 0
         runCatching {
             val opt = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(head, 0, head.size, opt)
-            if (opt.outWidth > 0) rows += s(ctx, R.string.info_dimensions) to "${opt.outWidth} × ${opt.outHeight}"
+            imgW = opt.outWidth
+            imgH = opt.outHeight
+        }.onFailure {
+            android.util.Log.w(EXIF_LOG_TAG, "exif ${file.name}: bounds decode failed", it)
         }
         runCatching {
             val ex = ExifInterface(ByteArrayInputStream(head))
             fun tag(t: String) = ex.getAttribute(t)?.takeIf { it.isNotBlank() }
-            (tag(ExifInterface.TAG_DATETIME_ORIGINAL) ?: tag(ExifInterface.TAG_DATETIME))
-                ?.let { rows += s(ctx, R.string.info_taken_at) to it }
-            listOfNotNull(tag(ExifInterface.TAG_MAKE), tag(ExifInterface.TAG_MODEL))
-                .joinToString(" ").takeIf { it.isNotBlank() }?.let { rows += s(ctx, R.string.info_camera) to it }
-            tag(ExifInterface.TAG_F_NUMBER)?.let { rows += s(ctx, R.string.info_aperture) to "f/$it" }
-            tag(ExifInterface.TAG_EXPOSURE_TIME)?.toDoubleOrNull()?.let { t ->
-                rows += s(ctx, R.string.info_shutter) to if (t >= 1) "${t}s" else "1/${Math.round(1 / t)}s"
+            fun rational(t: String): Double? =
+                ex.getAttributeDouble(t, Double.NaN).takeUnless { it.isNaN() }
+            tag(TAG_DATETIME)?.let { add(s(ctx, R.string.info_modified), exifTime(it)) }
+            val (dpiX, dpiY, depth, parserW, parserH) = imageResolution(head)
+            // BitmapFactory doesn't know every format we parse ourselves (HEIC/AVIF on some
+            // builds); the head parser saw the SOF/IHDR dimensions too, use them as fallback.
+            if (imgW <= 0 && parserW > 0) {
+                imgW = parserW
+                imgH = parserH
             }
-            tag(ExifInterface.TAG_ISO_SPEED_RATINGS)?.let { rows += "ISO" to it }
-            tag(ExifInterface.TAG_FOCAL_LENGTH)?.let { r ->
-                val mm = r.split('/').let {
-                    if (it.size == 2) it[0].toDouble() / it[1].toDouble() else r.toDoubleOrNull()
-                }
-                if (mm != null) rows += s(ctx, R.string.info_focal) to "%.1f mm".format(mm)
-            }
-            when (ex.getAttributeInt(ExifInterface.TAG_ORIENTATION, 0)) {
-                ExifInterface.ORIENTATION_ROTATE_90 -> "90°"
-                ExifInterface.ORIENTATION_ROTATE_180 -> "180°"
-                ExifInterface.ORIENTATION_ROTATE_270 -> "270°"
+            if (imgW > 0) rows += s(ctx, R.string.info_dimensions) to "$imgW × $imgH"
+            android.util.Log.d(EXIF_LOG_TAG,
+                "exif ${file.name}: bitmap ${imgW}x$imgH parser ${parserW}x$parserH bytes=${head.size}")
+            add(s(ctx, R.string.info_dpi_x), dpiX?.let { decimal(it) })
+            add(s(ctx, R.string.info_dpi_y), dpiY?.let { decimal(it) })
+            add(s(ctx, R.string.info_bit_depth), depth?.toString())
+            (tag(TAG_DATETIME_ORIGINAL) ?: tag(TAG_DATETIME))
+                ?.let { add(s(ctx, R.string.info_taken_at), exifTime(it)) }
+            add(s(ctx, R.string.info_make), tag(TAG_MAKE))
+            add(s(ctx, R.string.info_model), tag(TAG_MODEL))
+            add(s(ctx, R.string.info_lens), tag(TAG_LENS_MODEL))
+            add(s(ctx, R.string.info_focal), tag(TAG_FOCAL_LENGTH)?.toDoubleOrNull()?.let { "%.1f mm".format(it) })
+            add(s(ctx, R.string.info_aperture), tag(TAG_F_NUMBER)?.let { "f/$it" })
+            add(s(ctx, R.string.info_max_aperture), rational(TAG_MAX_APERTURE_VALUE)?.let { "f/%.1f".format(it) })
+            add(s(ctx, R.string.info_shutter), tag(TAG_EXPOSURE_TIME)?.toDoubleOrNull()?.let { t ->
+                if (t >= 1) "${t}s" else "1/${Math.round(1 / t)}s"
+            })
+            add(s(ctx, R.string.info_exposure_bias), rational(TAG_EXPOSURE_BIAS_VALUE)?.let { "%+.1f EV".format(it) })
+            add(s(ctx, R.string.info_iso), tag(TAG_ISO_SPEED_RATINGS))
+            add(s(ctx, R.string.info_35mm), tag(TAG_FOCAL_LENGTH_IN_35MM_FILM)?.let { "${it}mm" })
+            add(s(ctx, R.string.info_white_balance), when (ex.getAttributeInt(TAG_WHITE_BALANCE, -1)) {
+                0 -> ctx.getString(R.string.info_wb_auto)
+                1 -> ctx.getString(R.string.info_wb_manual)
                 else -> null
-            }?.let { rows += s(ctx, R.string.info_rotation) to it }
+            })
+            add(s(ctx, R.string.info_flash), when {
+                ex.getAttributeInt(TAG_FLASH, -1) < 0 -> null
+                ex.getAttributeInt(TAG_FLASH, -1) and 0x1 != 0 -> ctx.getString(R.string.info_flash_fired)
+                else -> ctx.getString(R.string.info_flash_off)
+            })
+            add(s(ctx, R.string.info_exposure_mode), when (ex.getAttributeInt(TAG_EXPOSURE_MODE, -1)) {
+                0 -> ctx.getString(R.string.info_wb_auto)
+                1 -> ctx.getString(R.string.info_wb_manual)
+                2 -> ctx.getString(R.string.info_bracket)
+                else -> null
+            })
+            add(s(ctx, R.string.info_color_space), when (ex.getAttributeInt(TAG_COLOR_SPACE, -1)) {
+                1 -> "sRGB"
+                0xFFFF -> ctx.getString(R.string.info_uncalibrated)
+                else -> null
+            })
+            // EXIF orientation 5–8 (rotate 90/270, with or without mirror) store the pixels
+            // sideways: the displayed picture is portrait and the ratio swaps.
+            val orientation = ex.getAttributeInt(TAG_ORIENTATION, 0)
+            val portrait = orientation in 5..8
+            android.util.Log.d(EXIF_LOG_TAG, "exif ${file.name}: orientation=$orientation portrait=$portrait")
+            add(s(ctx, R.string.info_image_aspect),
+                if (imgW > 0 && imgH > 0) aspect(if (portrait) imgH else imgW, if (portrait) imgW else imgH) else null)
+            add(s(ctx, R.string.info_rotation), when {
+                portrait -> ctx.getString(R.string.info_orientation_portrait)
+                orientation != 0 -> ctx.getString(R.string.info_orientation_landscape)
+                else -> null
+            })
+            add(s(ctx, R.string.info_digital_zoom), rational(TAG_DIGITAL_ZOOM_RATIO)?.takeIf { it > 0 }?.let { "%.1fx".format(it) })
             val ll = FloatArray(2)
-            if (ex.getLatLong(ll)) rows += "GPS" to "%.6f, %.6f".format(ll[0], ll[1])
+            if (ex.getLatLong(ll)) {
+                add(s(ctx, R.string.info_lat), "%.6f".format(ll[0]))
+                add(s(ctx, R.string.info_lon), "%.6f".format(ll[1]))
+            } else {
+                add(s(ctx, R.string.info_lat), null)
+                add(s(ctx, R.string.info_lon), null)
+            }
+            val altitude = rational(TAG_GPS_ALTITUDE)
+            val belowSea = tag(TAG_GPS_ALTITUDE_REF) == "1"
+            add(s(ctx, R.string.info_altitude), altitude?.let { "%.1f m".format(if (belowSea) -it else it) })
+            val gpsDate = tag(TAG_GPS_DATESTAMP)
+            if (gpsDate != null) {
+                add(s(ctx, R.string.info_gps_date), exifTime(gpsDate) +
+                    (tag(TAG_GPS_TIMESTAMP)?.take(8)?.let { " $it" } ?: ""))
+            } else {
+                add(s(ctx, R.string.info_gps_date), null)
+            }
+        }.onFailure {
+            android.util.Log.w(EXIF_LOG_TAG, "exif ${file.name}: EXIF parse failed", it)
         }
         return if (rows.isEmpty()) null else Section(s(ctx, R.string.info_section_image), rows)
+    }
+
+    /** EXIF datetimes read "2026:11:19 17:47:00"; the date part is shown with dashes. */
+    private fun exifTime(v: String): String =
+        if (v.length >= 10) v.substring(0, 10).replace(':', '-') + v.substring(10) else v
+
+    /**
+     * Display aspect ratio: a small integer pair when it reduces cleanly ("16:9"), a decimal
+     * when it doesn't ("1.78:1" — 1366×768 reduces to 683:384, which is unreadable).
+     */
+    private fun aspect(w: Int, h: Int): String {
+        if (w <= 0 || h <= 0) return "-"
+        var a = w
+        var b = h
+        while (b != 0) {
+            val t = a % b
+            a = b
+            b = t
+        }
+        val g = if (a == 0) 1 else a
+        val x = w / g
+        val y = h / g
+        return if (x <= 64 && y <= 64) "$x:$y" else "%.2f:1".format(w.toDouble() / h)
+    }
+
+    /** Integers without a decimal point, the rest one decimal ("72", "299.9"). */
+    private fun decimal(v: Double): String =
+        if (v == Math.floor(v) && !v.isInfinite()) v.toLong().toString() else "%.1f".format(v)
+
+    /** JPEG SOF0/1/2 carry the dimensions; DHT/JPG/DAC markers share the 0xC0..0xCF range without being SOF. */
+    private val JPEG_SOF_MARKERS = setOf(0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF)
+
+    private data class HeadResolution(
+        val dpiX: Double?,
+        val dpiY: Double?,
+        val depth: Int?,
+        val width: Int,
+        val height: Int,
+    )
+
+    /**
+     * DPI (JPEG APP0 JFIF density / PNG pHYs), the PNG bit depth and the pixel dimensions —
+     * the platform's bitmap APIs don't expose them all, but the head [imageHead] already
+     * holds the JFIF header, the SOF and the IHDR/pHYs chunks.
+     */
+    private fun imageResolution(head: ByteArray): HeadResolution {
+        if (head.size > 1 && head[0] == 0xFF.toByte() && head[1] == 0xD8.toByte()) {
+            // JPEG: JFIF APP0 carries the density; the depth is always 8 (baseline/progressive).
+            var dpiX: Double? = null
+            var dpiY: Double? = null
+            var width = 0
+            var height = 0
+            var i = 2
+            while (i + 4 <= head.size) {
+                if (head[i] != 0xFF.toByte()) break
+                val marker = head[i + 1].toInt() and 0xFF
+                if (marker == 0xFF) { i++; continue } // fill bytes
+                if (marker == 0xD8 || marker == 0x01 || marker in 0xD0..0xD7) { i += 2; continue }
+                val len = ((head[i + 2].toInt() and 0xFF) shl 8) or (head[i + 3].toInt() and 0xFF)
+                if (len < 2 || i + 2 + len > head.size) break
+                if (marker == 0xDA) break // start of scan; nothing useful ahead
+                if (marker == 0xE0 && dpiX == null && i + 16 <= head.size &&
+                    head[i + 4] == 'J'.code.toByte() && head[i + 5] == 'F'.code.toByte() &&
+                    head[i + 6] == 'I'.code.toByte() && head[i + 7] == 'F'.code.toByte() &&
+                    head[i + 8] == 0.toByte()) {
+                    val units = head[i + 11].toInt() and 0xFF
+                    val x = ((head[i + 12].toInt() and 0xFF) shl 8) or (head[i + 13].toInt() and 0xFF)
+                    val y = ((head[i + 14].toInt() and 0xFF) shl 8) or (head[i + 15].toInt() and 0xFF)
+                    if (x > 0 && y > 0) when (units) {
+                        1 -> { dpiX = x.toDouble(); dpiY = y.toDouble() }
+                        2 -> { dpiX = x * 2.54; dpiY = y * 2.54 } // dots per cm
+                    } // units 0 = aspect ratio only, no physical density
+                }
+                if (marker in JPEG_SOF_MARKERS && width == 0 && i + 9 <= head.size) {
+                    // SOF: precision(1) height(2) width(2)
+                    height = ((head[i + 5].toInt() and 0xFF) shl 8) or (head[i + 6].toInt() and 0xFF)
+                    width = ((head[i + 7].toInt() and 0xFF) shl 8) or (head[i + 8].toInt() and 0xFF)
+                }
+                if (dpiX != null && width > 0) break
+                i += 2 + len
+            }
+            return HeadResolution(dpiX, dpiY, 8, width, height)
+        }
+        if (head.size > 7 && head[0] == 0x89.toByte() && head[1] == 'P'.code.toByte() &&
+            head[2] == 'N'.code.toByte() && head[3] == 'G'.code.toByte()) {
+            var bitDepth: Int? = null
+            var width = 0
+            var height = 0
+            var dpiX: Double? = null
+            var dpiY: Double? = null
+            var p = 8
+            while (p + 8 <= head.size) {
+                val len = ((head[p].toInt() and 0xFF) shl 24) or ((head[p + 1].toInt() and 0xFF) shl 16) or
+                    ((head[p + 2].toInt() and 0xFF) shl 8) or (head[p + 3].toInt() and 0xFF)
+                if (len < 0 || p + 12 + len > head.size) break
+                when (String(head, p + 4, 4, Charsets.US_ASCII)) {
+                    "IHDR" -> if (p + 21 <= head.size) {
+                        // IHDR data: width(4) height(4) bit depth(1)
+                        width = u32(head, p + 8)
+                        height = u32(head, p + 12)
+                        bitDepth = head[p + 16].toInt() and 0xFF
+                    }
+                    "pHYs" -> if (p + 17 <= head.size) {
+                        val x = pixelsPerMeter(head, p + 8)
+                        val y = pixelsPerMeter(head, p + 12)
+                        if ((head[p + 16].toInt() and 0xFF) == 1 && x > 0 && y > 0) {
+                            dpiX = x * 0.0254
+                            dpiY = y * 0.0254
+                        }
+                    }
+                    "IDAT", "IEND" -> break
+                }
+                p += 12 + len
+            }
+            return HeadResolution(dpiX, dpiY, bitDepth, width, height)
+        }
+        return HeadResolution(null, null, null, 0, 0)
+    }
+
+    private fun u32(head: ByteArray, at: Int): Int =
+        (((head[at].toInt() and 0xFF) shl 24) or ((head[at + 1].toInt() and 0xFF) shl 16) or
+            ((head[at + 2].toInt() and 0xFF) shl 8) or (head[at + 3].toInt() and 0xFF)).let { if (it < 0) -it else it }
+
+    private fun pixelsPerMeter(head: ByteArray, at: Int): Int {
+        if (at + 4 > head.size) return 0
+        val v = ((head[at].toInt() and 0xFF) shl 24) or ((head[at + 1].toInt() and 0xFF) shl 16) or
+            ((head[at + 2].toInt() and 0xFF) shl 8) or (head[at + 3].toInt() and 0xFF)
+        return if (v < 0) -v else v
     }
 
     // ---- Audio & Video ----
@@ -337,9 +655,16 @@ object FileInfo {
                     } else "${bps / 1000} kbps")
                 }
                 k(MediaMetadataRetriever.METADATA_KEY_MIMETYPE)?.let { summary(R.string.info_container, it) }
+                // Video geometry: the aspect ratio always; orientation as words — 90/270 means
+                // the pixels are stored rotated and the picture is portrait.
+                val w = k(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()
+                val h = k(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()
+                val rotation = k(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+                val portrait = rotation == 90 || rotation == 270
+                if (w != null && h != null && w > 0 && h > 0) {
+                    summary(R.string.info_aspect, aspect(if (portrait) h else w, if (portrait) w else h))
+                }
                 if (tracks.none { it.first != s(ctx, R.string.info_duration) }) { // fall back when track enumeration fails
-                    val w = k(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
-                    val h = k(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
                     if (w != null && h != null) summary(R.string.info_resolution, "$w × $h")
                     if (Build.VERSION.SDK_INT >= 31) {
                         k(MediaMetadataRetriever.METADATA_KEY_SAMPLERATE)
@@ -347,7 +672,10 @@ object FileInfo {
                     }
                 }
                 k(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
-                    ?.takeIf { it != "0" }?.let { summary(R.string.info_rotation, "$it°") }
+                    ?.let {
+                        summary(R.string.info_rotation, ctx.getString(
+                            if (portrait) R.string.info_orientation_portrait else R.string.info_orientation_landscape))
+                    }
                 k(MediaMetadataRetriever.METADATA_KEY_TITLE)?.let { rows += s(ctx, R.string.info_title) to it }
                 k(MediaMetadataRetriever.METADATA_KEY_ARTIST)?.let { rows += s(ctx, R.string.info_artist) to it }
                 k(MediaMetadataRetriever.METADATA_KEY_ALBUM)?.let { rows += s(ctx, R.string.info_album) to it }

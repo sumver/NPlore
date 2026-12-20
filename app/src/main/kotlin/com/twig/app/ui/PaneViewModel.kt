@@ -535,6 +535,26 @@ class PaneViewModel(app: Application) : AndroidViewModel(app) {
     private val confirmedMaterialize = HashSet<String>()
     /** File key (fileKey) for which the properties card is open; the card content is cached and dropped when closed/folded. */
     private val infoOpen = LinkedHashSet<String>()
+    /**
+     * The property card currently shown in a **dialog** (menu "Properties"). Its data pipeline
+     * is the same as the inline card, but [rebuild] keeps the row out of the tree: the list
+     * behind the dialog must stay exactly as it was. Closing either restores the previous
+     * inline state ([closeInfoDialog]).
+     */
+    private var infoDialogFile: XFile? = null
+    private var infoDialogKey: String? = null
+    /**
+     * Selected dialog page, kept as its **title**: the dialog's page order differs from the
+     * inline card's (Basic+Media merged), so a shared index would point at another section
+     * once the two views swap; a title survives the structural change when details arrive.
+     */
+    private var infoDialogTab: String? = null
+    /** Cached Basic+Media merge for the dialog; recomputed only when the source details change. */
+    private var dialogDetailsSource: com.twig.app.FileInfo.Details? = null
+    private var dialogDetailsMerged: com.twig.app.FileInfo.Details? = null
+    private val infoDialogNode = MutableStateFlow<InfoNode?>(null)
+    /** Live card for the properties dialog; null while it is closed. */
+    val infoDialog: StateFlow<InfoNode?> = infoDialogNode.asStateFlow()
     private data class SelectionInfo(val anchor: String, val targets: List<XFile>, val scan: DirScanState)
     private var selectionInfo: SelectionInfo? = null
     private val infoCache = HashMap<String, com.twig.app.FileInfo.Details>()
@@ -2302,43 +2322,139 @@ class PaneViewModel(app: Application) : AndroidViewModel(app) {
     /** Same as above but takes a file directly (favorite rows have no matching [FileNode]; the menu's "Properties" entry uses this). */
     fun toggleInfo(file: XFile) = toggleInfo(file, 0)
 
+    /** Whether this file's property card is currently open/loading (the dialog mirrors it). */
+    fun infoCardOpen(file: XFile): Boolean = infoOpen.contains(fileKey(file))
+
     private fun toggleInfo(file: XFile, initialTab: Int) {
         val key = fileKey(file)
         if (!infoOpen.remove(key)) {
             infoOpen.add(key)
-            if (file.isDir && initialTab == 0) startDirScan(key, file)
-            if (!infoCache.containsKey(key)) {
-                val job = viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
-                    try {
-                        val initial = withContext(io) {
-                            runCatching { com.twig.app.FileInfo.initial(getApplication(), file) }
-                                .getOrElse { com.twig.app.FileInfo.Details(emptyList(), it.message ?: str(R.string.info_failed)) }
-                        }
-                        publishInfo(key, file, initial)
-                        if (initial.sections.isEmpty()) return@launch
-                        val d = try {
-                            kotlinx.coroutines.runInterruptible(io) { com.twig.app.FileInfo.load(getApplication(), file) }
-                        } catch (e: kotlinx.coroutines.CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            // Preserve basic fields and finish any loading placeholder on failure.
-                            initial.copy(sections = initial.sections.map { it.copy(loading = false) })
-                        }
-                        publishInfo(key, file, d)
-                    } finally {
-                        if (infoLoads[key] === coroutineContext[kotlinx.coroutines.Job]) {
-                            infoLoads.remove(key)
-                            if (key in infoOpen) applyRequestedInfoTab(key, file)
-                        }
-                    }
-                }
-                infoLoads[key] = job
-                job.start()
-            }
+            startInfoLoad(key, file, initialTab)
         } else {
             stopDirScan(key)
         }
         rebuild()
+    }
+
+    /** Load details / start the recursive scan for an already-marked-open card. */
+    private fun startInfoLoad(key: String, file: XFile, initialTab: Int) {
+        if (file.isDir && initialTab == 0) startDirScan(key, file)
+        if (infoCache.containsKey(key) || infoLoads.containsKey(key)) return
+        val job = viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+            try {
+                val initial = withContext(io) {
+                    runCatching { com.twig.app.FileInfo.initial(getApplication(), file) }
+                        .getOrElse { com.twig.app.FileInfo.Details(emptyList(), it.message ?: str(R.string.info_failed)) }
+                }
+                publishInfo(key, file, initial)
+                if (initial.sections.isEmpty()) return@launch
+                val d = try {
+                    kotlinx.coroutines.runInterruptible(io) { com.twig.app.FileInfo.load(getApplication(), file) }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Preserve basic fields and finish any loading placeholder on failure.
+                    initial.copy(sections = initial.sections.map { it.copy(loading = false) })
+                }
+                publishInfo(key, file, d)
+            } finally {
+                if (infoLoads[key] === coroutineContext[kotlinx.coroutines.Job]) {
+                    infoLoads.remove(key)
+                    if (key in infoOpen) applyRequestedInfoTab(key, file)
+                }
+            }
+        }
+        infoLoads[key] = job
+        job.start()
+    }
+
+    /**
+     * Open the property card for [file] **in a dialog**: same loading, hash and directory-scan
+     * pipeline as the inline card, but no row is added to the tree. Returns the first snapshot
+     * (details may still be loading; [infoDialog] carries the updates).
+     */
+    fun openInfoDialog(file: XFile): InfoNode {
+        val key = fileKey(file)
+        infoDialogFile = file
+        infoDialogKey = key
+        infoDialogTab = null
+        if (infoOpen.add(key)) startInfoLoad(key, file, 0)
+        rebuild()
+        return infoNodeFor(file)
+    }
+
+    /**
+     * Dialog tab strip. Same actions as [selectInfoTab], but the choice is stored in the
+     * dialog's own page space, so switching to Hash/Unix here never moves the inline card.
+     */
+    fun selectInfoDialogTab(n: InfoNode, idx: Int) {
+        if (n.selection) return
+        val key = fileKey(n.file)
+        if (key != infoDialogKey) return
+        val page = com.twig.app.FileInfo.tabs(getApplication(), n.file, n.details, n.selection).getOrNull(idx)
+            ?: return
+        infoDialogTab = page.title
+        if (n.file.isDir) {
+            if (idx == 0 && key !in dirScan) startDirScan(key, n.file)
+            else if (idx != 0 && dirScan[key]?.scanning == true) stopDirScan(key)
+        }
+        if (page.section == null && n.file.scheme == "file" &&
+            !hashCache.containsKey(key) && !hashing.contains(key)) startHash(key, n.file)
+        rebuild()
+    }
+
+    /**
+     * Close the properties dialog. [keepInline] restores an inline card that was already open
+     * before the dialog; otherwise its caches and running scans are dropped as usual.
+     */
+    fun closeInfoDialog(file: XFile, keepInline: Boolean) {
+        val key = fileKey(file)
+        if (infoDialogKey != key) return
+        infoDialogKey = null
+        infoDialogFile = null
+        infoDialogTab = null
+        dialogDetailsSource = null
+        dialogDetailsMerged = null
+        infoDialogNode.value = null
+        if (!keepInline && infoOpen.remove(key)) {
+            infoLoads.remove(key)?.cancel()
+            dirScan.remove(key)?.job?.cancel()
+        }
+        rebuild()
+    }
+
+    /** Snapshot of the caches for the property card (same shape the inline row gets). */
+    private fun infoNodeFor(file: XFile, depth: Int = 1): InfoNode {
+        val key = fileKey(file)
+        // The dialog shows Basic + Media as one first tab; the inline card keeps them split.
+        // Memoise the merge by source identity so the dialog's rebind guard can compare
+        // details by reference (`===`) instead of rebuilding the merged lists every emission.
+        val source = infoCache[key]
+        val details = if (source == null) {
+            null
+        } else if (source === dialogDetailsSource) {
+            dialogDetailsMerged
+        } else {
+            com.twig.app.FileInfo.mergeForDialog(getApplication(), source).also {
+                dialogDetailsSource = source
+                dialogDetailsMerged = it
+            }
+        }
+        val tab = if (key != infoDialogKey) {
+            infoTab[key] ?: 0
+        } else {
+            val title = infoDialogTab
+            if (title == null) 0 else com.twig.app.FileInfo.tabs(getApplication(), file, details)
+                .indexOfFirst { it.title == title }.coerceAtLeast(0)
+        }
+        return InfoNode(
+            file, depth, details,
+            tab = tab,
+            hashRows = hashCache[key],
+            hashing = hashing.contains(key),
+            dirStat = dirScan[key]?.stat,
+            scanning = dirScan[key]?.scanning == true,
+        )
     }
 
     private fun publishInfo(key: String, file: XFile, details: com.twig.app.FileInfo.Details) {
@@ -3498,6 +3614,9 @@ class PaneViewModel(app: Application) : AndroidViewModel(app) {
         }
         // Auto-close and discard the cache of info cards whose containing directory was collapsed (so no card row was built).
         val liveInfo = rows.mapNotNullTo(HashSet()) { (it as? InfoNode)?.takeUnless { it.selection }?.let { n -> fileKey(n.file) } }
+        // A card opened by the Properties dialog deliberately has no row; keep its caches,
+        // hash and directory scan alive for as long as the dialog is open.
+        infoDialogKey?.let { liveInfo.add(it) }
         infoOpen.retainAll(liveInfo)
         infoCache.keys.retainAll(infoOpen)
         infoLoads.keys.toList().forEach { key -> if (key !in infoOpen) infoLoads.remove(key)?.cancel() }
@@ -3523,6 +3642,9 @@ class PaneViewModel(app: Application) : AndroidViewModel(app) {
         sqliteTree.retain(databases.filter { it.expanded }.mapTo(HashSet()) { it.key }, databases.mapTo(HashSet()) { it.key })
         _state.value = State(rows, currentDir, currentKey, _state.value.error, null, null,
             restoring || revealLoadingKey != null, revealLoadingKey ?: scrollKey)
+        // Push the dialog's card after the tree state: it reads the same caches but never
+        // becomes a row (see openInfoDialog).
+        infoDialogKey?.let { infoDialogFile?.let { f -> infoDialogNode.value = infoNodeFor(f) } }
     }
 
     private fun addFile(
@@ -3610,7 +3732,7 @@ class PaneViewModel(app: Application) : AndroidViewModel(app) {
         // …). Attached-row keys are keyed only by directory, and re-attaching would
         // collide keys in DiffUtil — only honor the first occurrence in this round.
         if (!attachedKeys.add(key)) return
-        if (infoOpen.contains(key)) {
+        if (infoOpen.contains(key) && key != infoDialogKey) {
             rows += InfoNode(
                 file, depth + 1, infoCache[key],
                 tab = infoTab[key] ?: 0,

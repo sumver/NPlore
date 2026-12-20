@@ -3,6 +3,8 @@ package com.twig.app.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.Rect
 import android.graphics.Outline
@@ -11,10 +13,12 @@ import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.TextPaint
 import android.text.method.LinkMovementMethod
+import android.text.style.AbsoluteSizeSpan
 import android.text.style.ClickableSpan
 import android.text.style.ForegroundColorSpan
 import android.text.style.ImageSpan
 import android.text.style.LeadingMarginSpan
+import android.text.style.LineBackgroundSpan
 import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -724,7 +728,7 @@ class FileAdapter(
                 b.infoBody.text = when {
                     section.loading -> ctx.getString(R.string.info_loading)
                     rows.isEmpty() && section.appGroups.isEmpty() -> ctx.getString(R.string.info_failed)
-                    else -> renderRows(rows)
+                    else -> renderRows(rows, section.dividerBefore)
                 }
                 if (section.appGroups.isNotEmpty()) renderAppGroups(node, section.appGroups)
             }
@@ -843,14 +847,26 @@ class FileAdapter(
         }
 
         /** Field names are gray and values use the normal text color. */
-        private fun renderRows(rows: List<Pair<String, String>>): CharSequence {
+        private fun renderRows(rows: List<Pair<String, String>>, dividerBefore: Int? = null): CharSequence {
             val ctx = b.root.context
             val label = ContextCompat.getColor(ctx, R.color.text_secondary)
+            val dividerColor = ContextCompat.getColor(ctx, R.color.palette_divider)
             val linkTarget = ctx.getString(R.string.info_link_target)
-            val copyable = setOf(ctx.getString(R.string.info_name), ctx.getString(R.string.info_path), linkTarget)
+            val copyable = setOf(ctx.getString(R.string.info_name), ctx.getString(R.string.info_path), linkTarget,
+                ctx.getString(R.string.info_lat), ctx.getString(R.string.info_lon))
             val sb = SpannableStringBuilder()
             rows.forEachIndexed { i, (k, v) ->
                 if (i > 0) sb.append("\n")
+                if (i == dividerBefore) {
+                    // A hairline between the basic fields and the appended media block. The body is
+                    // one TextView, so the rule rides on a micro-line: a tiny blank whose background
+                    // span draws across the line's full width.
+                    val lineStart = sb.length
+                    sb.append("\u00A0")
+                    sb.setSpan(AbsoluteSizeSpan(8, true), lineStart, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    sb.setSpan(SectionDividerSpan(dividerColor), lineStart, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    sb.append("\n")
+                }
                 val s = sb.length
                 // Keep the value attached to its key; long unbroken values must split on this line.
                 sb.append(k).append("\u00A0\u00A0")
@@ -1684,5 +1700,20 @@ class FileAdapter(
             override fun areItemsTheSame(a: PaneViewModel.Node, b: PaneViewModel.Node) = a.key == b.key
             override fun areContentsTheSame(a: PaneViewModel.Node, b: PaneViewModel.Node) = a == b
         }
+    }
+}
+
+/**
+ * Draws a hairline across the line it spans. The property body is a single TextView, so the
+ * dialog's section break rides on a blank micro-line instead of a view between rows.
+ */
+private class SectionDividerSpan(private val color: Int) : LineBackgroundSpan {
+    override fun drawBackground(canvas: Canvas, paint: Paint, left: Int, right: Int, top: Int,
+        baseline: Int, bottom: Int, text: CharSequence, start: Int, end: Int, lineNumber: Int) {
+        val previous = paint.color
+        paint.color = color
+        val y = (top + bottom) / 2f
+        canvas.drawRect(left.toFloat(), y, right.toFloat(), y + 1f, paint)
+        paint.color = previous
     }
 }

@@ -1,27 +1,24 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- Themed icon: the system tints away this color based on the wallpaper, only the shape carries meaning.
-         If you change ic_launcher_foreground's geometry, change this one too. -->
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+    <!-- Themed-icon layer (Android 13+): the launcher tints this alpha mask, so only the shape
+         matters. Same original/simple Twin Pane N geometry, scale and placement as
+         ic_launcher_foreground. -->
     <group
-        android:pivotX="54"
-        android:pivotY="54"
-        android:scaleX="0.73"
-        android:scaleY="0.73"
-        android:translateX="1"
-        android:translateY="-2.4">
-        <path
-            android:strokeColor="#000000"
-            android:strokeWidth="5"
-            android:strokeLineCap="round"
-            android:pathData="M54,90 C50,74 50,58 56,32" />
+        android:pivotX="128"
+        android:pivotY="128"
+        android:scaleX="0.537"
+        android:scaleY="0.537">
         <path
             android:fillColor="#000000"
-            android:pathData="M52,68 C40,68 27,59 23,42 C40,40 50,53 52,68 Z" />
+            android:pathData="M41.5,82.5 L173.5,214.5 L214.5,173.5 L82.5,41.5 Z" />
         <path
             android:fillColor="#000000"
-            android:pathData="M53,55 C66,53 79,44 83,27 C66,26 55,39 53,55 Z" />
+            android:pathData="M54,22 H70 A26,26 0 0,1 96,48 V184 A26,26 0 0,1 70,210 H54 A26,26 0 0,1 28,184 V48 A26,26 0 0,1 54,22 Z" />
+        <path
+            android:fillColor="#000000"
+            android:pathData="M186,46 H202 A26,26 0 0,1 228,72 V208 A26,26 0 0,1 202,234 H186 A26,26 0 0,1 160,208 V72 A26,26 0 0,1 186,46 Z" />
     </group>
 </vector>

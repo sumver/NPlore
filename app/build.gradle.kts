@@ -253,6 +253,7 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
+implementation("androidx.exifinterface:exifinterface:1.4.1") // EXIF fields the platform class doesn't parse (LensModel, MaxAperture, 35mm)
     implementation(libs.androidx.recyclerview)
     implementation(libs.androidx.viewpager2)
     implementation(libs.androidx.constraintlayout)

@@ -1,27 +1,25 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- Same branch-and-leaves as drawable/ic_launcher.xml, scaled into the central 72dp safe area via the group.
-         Path coordinates are kept unchanged; changing the scale ratio only requires editing one line of the group. -->
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+    <!-- Adaptive-icon foreground: the ink Twin Pane N (original/simple version) on the white
+         @color/ic_launcher_bg layer. The group scales the 256 art to 58dp of the 108dp layer,
+         so the mark sits inside the 66dp safe circle even under circular launcher masks.
+         Geometry is traced from NPlore-logo/_work/archive/a-twin-pane-plain-v1.svg. -->
     <group
-        android:pivotX="54"
-        android:pivotY="54"
-        android:scaleX="0.73"
-        android:scaleY="0.73"
-        android:translateX="1"
-        android:translateY="-2.4">
+        android:pivotX="128"
+        android:pivotY="128"
+        android:scaleX="0.537"
+        android:scaleY="0.537">
         <path
-            android:strokeColor="#E8F5E9"
-            android:strokeWidth="5"
-            android:strokeLineCap="round"
-            android:pathData="M54,90 C50,74 50,58 56,32" />
+            android:fillColor="#111111"
+            android:pathData="M41.5,82.5 L173.5,214.5 L214.5,173.5 L82.5,41.5 Z" />
         <path
-            android:fillColor="#81C784"
-            android:pathData="M52,68 C40,68 27,59 23,42 C40,40 50,53 52,68 Z" />
+            android:fillColor="#111111"
+            android:pathData="M54,22 H70 A26,26 0 0,1 96,48 V184 A26,26 0 0,1 70,210 H54 A26,26 0 0,1 28,184 V48 A26,26 0 0,1 54,22 Z" />
         <path
-            android:fillColor="#A5D6A7"
-            android:pathData="M53,55 C66,53 79,44 83,27 C66,26 55,39 53,55 Z" />
+            android:fillColor="#111111"
+            android:pathData="M186,46 H202 A26,26 0 0,1 228,72 V208 A26,26 0 0,1 202,234 H186 A26,26 0 0,1 160,208 V72 A26,26 0 0,1 186,46 Z" />
     </group>
 </vector>

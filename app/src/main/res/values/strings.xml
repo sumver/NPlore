@@ -779,6 +779,33 @@
     <string name="info_shutter">Shutter</string>
     <string name="info_focal">Focal length</string>
     <string name="info_rotation">Rotation</string>
+
+    <!-- Photo inspector field set (exif summary); DpiX/DpiY are technical tokens. -->
+    <string name="info_make">Camera make</string>
+    <string name="info_model">Camera model</string>
+    <string name="info_lens">Lens model</string>
+    <string name="info_iso">ISO speed</string>
+    <string name="info_35mm">35mm equivalent</string>
+    <string name="info_max_aperture">Max aperture</string>
+    <string name="info_exposure_bias">Exposure bias</string>
+    <string name="info_digital_zoom">Digital zoom</string>
+    <string name="info_white_balance">White balance</string>
+    <string name="info_flash">Flash</string>
+    <string name="info_exposure_mode">Exposure mode</string>
+    <string name="info_color_space">Color space</string>
+    <string name="info_bit_depth">Bit depth</string>
+    <string name="info_lat">GPS latitude</string>
+    <string name="info_lon">GPS longitude</string>
+    <string name="info_altitude">Altitude</string>
+    <string name="info_gps_date">GPS date</string>
+    <string name="info_wb_auto">Auto</string>
+    <string name="info_wb_manual">Manual</string>
+    <string name="info_bracket">Auto bracket</string>
+    <string name="info_flash_fired">Fired</string>
+    <string name="info_flash_off">Not fired</string>
+    <string name="info_uncalibrated">Uncalibrated</string>
+    <string name="info_dpi_x" translatable="false">DpiX</string>
+    <string name="info_dpi_y" translatable="false">DpiY</string>
     <string name="info_duration">Duration</string>
     <string name="info_bitrate">Bitrate</string>
     <string name="info_container">Container</string>
@@ -1419,4 +1446,8 @@
     <string name="settings_current_user_internal_storage_only_desc">Hide internal storage shortcuts for app clones and other Android users.</string>
     <string name="viewer_encoding_auto">Automatic (Settings priority)</string>
     <string name="viewer_encoding_invalid">Cannot decode this file as %1$s.</string>
+    <string name="info_aspect">Aspect ratio</string>
+    <string name="info_image_aspect">Image ratio</string>
+    <string name="info_orientation_portrait">Portrait</string>
+    <string name="info_orientation_landscape">Landscape</string>
 </resources>
