@@ -99,17 +99,7 @@ class WebsiteActivity : TwigActivity() {
         bookmarkId = { if (!isBrowserPage() && ::localSite.isInitialized) localSite.id else null },
         pageUrl = { if (::b.isInitialized) b.web.url else null })
     private val downloads = WebsiteDownloads(this)
-    private var upload: ValueCallback<Array<Uri>>? = null
-    private val picker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val callback = upload
-        upload = null
-        val data = result.data
-        val uris = if (result.resultCode == RESULT_OK) {
-            data?.clipData?.let { clip -> Array(clip.itemCount) { clip.getItemAt(it).uri } }
-                ?: data?.data?.let { arrayOf(it) }
-        } else null
-        callback?.onReceiveValue(uris)
-    }
+    private val webFilePicker = WebViewFilePicker(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -190,30 +180,6 @@ class WebsiteActivity : TwigActivity() {
         return WebsiteStore.all(this).firstOrNull { it.id == id }
     }
 
-    private fun openAddress() {
-        val input = android.widget.EditText(this).apply {
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
-            setSingleLine()
-            setText(b.web.url ?: site.url)
-            selectAll()
-        }
-        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle(R.string.website_open_url).setView(input)
-            .setNegativeButton(R.string.dialog_cancel, null)
-            .setPositiveButton(R.string.dialog_ok, null).create()
-        dialog.setOnShowListener {
-            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val address = WebsiteStore.normalizeUrl(input.text.toString())
-                if (address == null) input.error = getString(R.string.website_invalid_url)
-                else {
-                    startActivity(if (isSearchPage()) searchIntent(this, address) else browserIntent(this, address))
-                    dialog.dismiss()
-                }
-            }
-        }
-        dialog.show()
-    }
-
     @SuppressLint("SetJavaScriptEnabled")
     private fun initializeWebsite(savedInstanceState: Bundle?) {
         val requested = requestedWebsite()
@@ -258,7 +224,7 @@ class WebsiteActivity : TwigActivity() {
         title = site.name
         b.toolbar.title = site.name
         b.toolbar.setNavigationOnClickListener { back() }
-        b.toolbar.menu.add(R.string.viewer_search).apply {
+        b.toolbar.menu.add(R.string.action_search).apply {
             setIcon(R.drawable.ic_search)
             setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
             setOnMenuItemClickListener { toggleSearch(true); true }
@@ -308,7 +274,12 @@ class WebsiteActivity : TwigActivity() {
             true
         }
         if (isBrowserPage()) {
-            b.toolbar.menu.add(R.string.website_open_url).setOnMenuItemClickListener { openAddress(); true }
+            b.toolbar.menu.add(R.string.website_open_url).setOnMenuItemClickListener {
+                WebsiteDialogs.openAddress(this, b.web.url ?: site.url) { address ->
+                    startActivity(if (isSearchPage()) searchIntent(this, address) else browserIntent(this, address))
+                }
+                true
+            }
             b.toolbar.menu.add(R.string.website_add).setOnMenuItemClickListener {
                 val address = WebsiteStore.normalizeUrl(b.web.url ?: site.url) ?: site.url
                 WebsiteDialogs.add(this, pageLocalSite.copy(name = Uri.parse(address).host.orEmpty(), url = address))
@@ -504,19 +475,7 @@ class WebsiteActivity : TwigActivity() {
 
             override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>,
                 params: FileChooserParams): Boolean {
-                upload?.onReceiveValue(null)
-                upload = callback
-                try {
-                    picker.launch(params.createIntent().apply {
-                        setClass(this@WebsiteActivity, PickerActivity::class.java)
-                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
-                    })
-                } catch (_: ActivityNotFoundException) {
-                    upload?.onReceiveValue(null)
-                    upload = null
-                    Toast.makeText(this@WebsiteActivity, R.string.website_no_app, Toast.LENGTH_SHORT).show()
-                }
-                return true
+                return webFilePicker.open(callback, params)
             }
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -1003,8 +962,7 @@ class WebsiteActivity : TwigActivity() {
         downloads.destroy()
         cancelCertificateRequests()
         hidePageFullscreen(restorePage = false)
-        upload?.onReceiveValue(null)
-        upload = null
+        webFilePicker.cancel()
         b.web.stopLoading()
         (b.web.parent as? android.view.ViewGroup)?.removeView(b.web)
         b.web.destroy()

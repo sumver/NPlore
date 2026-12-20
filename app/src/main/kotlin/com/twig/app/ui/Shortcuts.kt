@@ -7,11 +7,12 @@ import android.util.Log
 import android.widget.Toast
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
+import com.twig.app.MainActivity
 import com.twig.app.Prefs
 import com.twig.app.R
 
 /**
- * The launcher's long-press menu (Music / Terminal).
+ * The launcher's long-press menu (Music / Terminal / Search).
  *
  * ★ These are **dynamic** shortcuts published from an Activity, not the static
  * `res/xml/shortcuts.xml` they used to be — because a static shortcut's labels are
@@ -35,8 +36,7 @@ import com.twig.app.R
  * when it is missing — unlike `requestPinShortcut`, where the system fills in the
  * default main activity for us, which is why the pinned shortcuts worked without
  * it. That is the *owning* activity (it decides which app icon the menu hangs
- * off), not the one the shortcut opens: both entries open something else and still
- * belong to `MainActivity`.
+ * off). All entries belong to `MainActivity`.
  */
 object Shortcuts {
 
@@ -45,7 +45,7 @@ object Shortcuts {
      * replaced, and a manifest shortcut's id stays reserved for as long as some launcher
      * keeps it pinned — even after the declaration is gone. Reusing one is refused with
      * `IllegalArgumentException: Manifest shortcut ID=music may not be manipulated via
-     * APIs`, and since that hits the whole batch, **both** entries disappear.
+     * APIs`, and since that hits the whole batch, all entries disappear.
      */
     private const val ID_MUSIC = "open_music"
     private const val ID_TERMINAL = "open_terminal"
@@ -53,6 +53,7 @@ object Shortcuts {
     /** Preference ids for "does this entry appear in the launcher menu"; see [Prefs.launcherShortcut]. */
     private const val PREF_MUSIC = "music"
     private const val PREF_TERMINAL = "terminal"
+    private const val ID_INSTANT_SEARCH = "open_instant_search"
 
     fun pinMusic(act: Activity) {
         if (!ShortcutManagerCompat.isRequestPinShortcutSupported(act)) {
@@ -71,7 +72,7 @@ object Shortcuts {
     }
 
     fun publish(act: Activity) {
-        val owner = ComponentName(act, com.twig.app.MainActivity::class.java)
+        val owner = ComponentName(act, MainActivity::class.java)
         val music = ShortcutInfoCompat.Builder(act, ID_MUSIC)
             .setActivity(owner)
             .setShortLabel(act.getString(R.string.music_menu))
@@ -97,12 +98,22 @@ object Shortcuts {
                 Intent(act, TerminalActivity::class.java).setAction(Intent.ACTION_VIEW),
             )
             .build()
-        // Which entries the menu offers is a user choice (Settings → 桌面图标菜单). Both
-        // default on, matching the pre-configurable menu. An empty list is valid: it clears
-        // the long-press menu without touching the app icon or any existing pinned shortcut.
-        val enabled = ArrayList<ShortcutInfoCompat>(2)
+        val instantSearch = ShortcutInfoCompat.Builder(act, ID_INSTANT_SEARCH)
+            .setActivity(owner)
+            .setShortLabel(act.getString(R.string.action_search))
+            .setLongLabel(act.getString(R.string.action_search))
+            .setIcon(ShortcutIcons.of(act, R.drawable.ic_shortcut_search))
+            .setRank(2)
+            .setIntent(MainActivity.instantSearchIntent(act))
+            .build()
+        // Which of the NPlore-configurable entries the menu offers is a user choice
+        // (Settings → 长按应用图标). The instant-search shortcut is always present.
+        // An empty list is valid: it clears the long-press menu without touching the app
+        // icon or any existing pinned shortcut.
+        val enabled = ArrayList<ShortcutInfoCompat>(3)
         if (Prefs.launcherShortcut(act, PREF_MUSIC)) enabled += music
         if (Prefs.launcherShortcut(act, PREF_TERMINAL)) enabled += terminal
+        enabled += instantSearch
         // ★ Never swallow this silently: a failed publish and "never called at all" look
         // identical on the desktop (an empty menu), and every precondition of this call is
         // reported as an IllegalArgumentException — throwing it away discards the only

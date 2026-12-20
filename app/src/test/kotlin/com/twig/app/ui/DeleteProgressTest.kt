@@ -5,6 +5,7 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.os.Looper
+import android.view.View
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
@@ -87,7 +88,7 @@ class DeleteProgressTest {
 
     private fun session(vararg names: String) = Transfers.Session(
         Transfers.Work.Delete(names.map { TrashStore.Target(XFile("delete-test", "/$it", false), null) }, false),
-        R.string.strip_delete, "batch", R.drawable.ic_delete, null,
+        R.string.action_delete, "batch", R.drawable.ic_delete, null,
     )
 
     @Test fun `deletion survives its starting screen and notification restores the progress dialog`() {
@@ -148,7 +149,11 @@ class DeleteProgressTest {
         waitFor { Transfers.active != null }
         val running = Transfers.active!!
         val progress = ShadowDialog.getLatestDialog()!!
-        progress.findViewById<android.view.View>(R.id.btn_background).performClick()
+        val background = ArrayList<View>()
+        progress.window!!.decorView.findViewsWithText(
+            background, progress.context.getString(R.string.transfer_background), View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION,
+        )
+        assertTrue(background.single().performClick())
         assertNull(Transfers.ui)
         assertFalse(progress.isShowing)
         DeleteUi.runConfirmed(host.get(), host.get().lifecycleScope, work) { fail("busy task must not run") }
@@ -170,6 +175,7 @@ class DeleteProgressTest {
         release.countDown()
         waitFor { Transfers.active == null }
         assertEquals(listOf("first"), deleted)
+        assertEquals(listOf("/first"), session.deletedFiles.map { it.path })
         assertEquals(500, session.totalProgress)
         assertEquals(1, session.filesLeft)
         assertTrue(session.completion.isCompleted)
@@ -185,6 +191,7 @@ class DeleteProgressTest {
         assertTrue(session.finished!!.isFailure)
         assertTrue(session.finished!!.exceptionOrNull()!!.message!!.contains("first failed"))
         assertEquals(listOf("second"), deleted)
+        assertEquals(listOf("/second"), session.deletedFiles.map { it.path })
         assertEquals(1000, session.totalProgress)
     }
 
@@ -194,7 +201,7 @@ class DeleteProgressTest {
         File(folder, "nested/data").writeText("delete")
         val keep = File(directory, "keep").apply { writeText("keep") }
         val target = TrashStore.Target(XFile("file", folder.path, true), null)
-        val session = Transfers.Session(Transfers.Work.Delete(listOf(target), false), R.string.strip_delete, "", R.drawable.ic_delete, null)
+        val session = Transfers.Session(Transfers.Work.Delete(listOf(target), false), R.string.action_delete, "", R.drawable.ic_delete, null)
         assertTrue(Transfers.start(app, session))
         Thread { Transfers.execute(app, session) {} }.start()
         waitFor { Transfers.active == null }
@@ -203,7 +210,7 @@ class DeleteProgressTest {
         assertEquals("keep", keep.readText())
         assertEquals(0, session.dirsLeft)
         val notification = shadowOf(app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).allNotifications.single()
-        assertEquals(app.getString(R.string.strip_delete), notification.extras.getString("android.title"))
+        assertEquals(app.getString(R.string.action_delete), notification.extras.getString("android.title"))
         assertEquals(app.getString(R.string.msg_done), notification.extras.getString("android.text"))
     }
 }

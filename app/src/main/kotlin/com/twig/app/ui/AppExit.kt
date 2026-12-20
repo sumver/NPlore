@@ -42,6 +42,7 @@ object AppExit {
         if (terms > 0) out += ctx.resources.getQuantityString(R.plurals.exit_running_term, terms, terms)
         if (WebShare.isRunning) out += ctx.getString(R.string.exit_running_share)
         if (Transfers.active != null) out += ctx.getString(R.string.exit_running_transfer)
+        if (IndexScanService.active != null) out += ctx.getString(R.string.index_generate)
         return out
     }
 
@@ -52,21 +53,20 @@ object AppExit {
     }
 
     /**
-     * Quit: stop everything that is running, then close the whole task stack.
+     * Quit: stop running work, then finish the current task and remove it from Recents.
      *
      * **Does not call `exitProcess`**: `SharedPreferences.apply()` flushes asynchronously,
-     * and a hard process kill can drop preferences that were just written. After stopping
-     * services and calling `finishAffinity()`, the process will be reclaimed by the system
-     * anyway; [Secrets.lock] ensures that **even if the process somehow survives, the next
-     * entry still requires the master password** — security does not depend on
-     * "did the process really die", which is not under our control.
+     * and a hard process kill can drop preferences that were just written. Android
+     * manages process reclamation. [Secrets.lock] ensures that the next entry still
+     * requires the master password even if Android retains the process.
      */
     fun quit(act: Activity) {
         runCatching { Transfers.active?.cancel() }
+        IndexScanService.active?.cancel()
         runCatching { WebShare.stop(act) }
         runCatching { TermManager.closeAll() }
         runCatching { MusicUi.exit(act) }
         Secrets.lock()
-        act.finishAffinity()
+        act.finishAndRemoveTask()
     }
 }

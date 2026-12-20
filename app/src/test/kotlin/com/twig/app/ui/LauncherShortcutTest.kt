@@ -22,12 +22,12 @@ class LauncherShortcutTest {
     private val ctx: Context = ApplicationProvider.getApplicationContext()
 
     @Test
-    fun `launcher discovers both action factories`() {
+    fun `launcher discovers all shortcut factories`() {
         val entries = ctx.packageManager.queryIntentActivities(
             Intent(Intent.ACTION_CREATE_SHORTCUT).setPackage(ctx.packageName), 0,
         ).map { it.activityInfo }
         assertEquals(setOf(CreateShortcutActivity::class.java.name,
-            CreateCommandShortcutActivity::class.java.name), entries.map { it.name }.toSet())
+            CreateCommandShortcutActivity::class.java.name, CreateSearchShortcutActivity::class.java.name), entries.map { it.name }.toSet())
         assertTrue(entries.all { it.exported })
     }
 
@@ -36,7 +36,7 @@ class LauncherShortcutTest {
     fun `factory returns a directly launchable action without pinning an icon`() {
         val act = Robolectric.buildActivity(CreateShortcutActivity::class.java).get()
         val file = XFile("file", "/storage/emulated/0/note.txt", false)
-        val target = OpenShortcutActivity.intent(act, file, OpenShortcutActivity.MODE_TEXT)
+        val target = OpenShortcutActivity.intent(act, file, OpenType.TEXT.id)
         act.shortcutResult(ShortcutInfoCompat.Builder(act, "test_file")
             .setShortLabel("Note")
             .setIcon(ShortcutIcons.of(act, R.drawable.ic_shortcut_terminal))

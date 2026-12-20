@@ -22,6 +22,7 @@ import android.widget.ImageView
 import androidx.media3.common.MediaItem
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.FileDataSource
+import com.twig.app.FileSniff
 import com.twig.app.OpenFiles
 import com.twig.app.Prefs
 import com.twig.app.R
@@ -34,6 +35,7 @@ import java.io.File
 import java.io.InputStream
 import java.security.MessageDigest
 import java.util.Collections
+import java.util.WeakHashMap
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
@@ -213,6 +215,11 @@ object Thumbs {
     /** key -> views waiting for fill-back (main thread only); when a task is already running, later views just queue. */
     private val waiters = HashMap<String, MutableList<ImageView>>()
 
+    private class HtmlBinding(val key: String, val request: String)
+
+    // Missing favicons can arrive after a preview closes, while the rows are still bound.
+    private val htmlBindings = WeakHashMap<ImageView, HtmlBinding>()
+
     /** key -> submitted but possibly not-yet-running tasks (main thread only, same constraints as [waiters]).
      * When a directory collapses, used to drop not-yet-started tasks from the thread-pool queue ([cancelPending]); tasks already running are not affected — don't force-interrupt them, let them finish and clean up their entry normally. */
     private val queued = HashMap<String, Runnable>()
@@ -292,23 +299,29 @@ object Thumbs {
      * The cache key stays on the real file ([keyOf]); only type decisions use this.
      */
     private fun typed(f: XFile): XFile =
-        com.twig.app.FileSniff.cached(f)?.takeIf { it.isNotEmpty() }
-            ?.let { com.twig.app.FileSniff.typedTwin(f, it) } ?: f
+        FileSniff.cached(f)?.takeIf { it.isNotEmpty() }
+            ?.let { FileSniff.typedTwin(f, it) } ?: f
+
+    internal fun isHtml(file: XFile): Boolean =
+        !file.isDir && (file.extension == "html" || file.extension == "htm")
 
     fun canThumb(file: XFile): Boolean {
+        if (isHtml(file)) return false
         val f = typed(file)
         return if (f.isDir) {
             // Directories normally have no thumbnail, but media-server
             // episodes/albums/photo-albums **are themselves directories**, and they
-            // have ready-made posters (see [hasCover]). Sorting is unaffected: in
-            // `SortRules.groupOf` isDir is the higher-priority bucket, so directories
-            // still come before files and still take a full row.
+            // have ready-made posters (see [hasCover]). They still take a full row
+            // and sort with the directory group.
             hasCover(f)
         } else {
             OpenFiles.isImage(f) || OpenFiles.isVideo(f) || OpenFiles.isAudio(f) ||
                 f.extension == "pdf" || hasCover(f)
         }
     }
+
+    /** A thumbnail for a previously sniffed file can outlive the in-memory type verdict. */
+    fun canThumbIndexed(file: XFile): Boolean = !file.isDir && (FileSniff.applies(file) || canThumb(file))
 
     /** Whatever is already sitting in the in-memory cache for this file, with no generation
      * triggered — used when pinning a desktop shortcut, which wants "reuse what the row is
@@ -375,6 +388,8 @@ object Thumbs {
      * Asynchronously bind a thumbnail; on memory-cache hit fill immediately, otherwise
      * keep the placeholder icon and load / generate in the background.
      *
+     * @param fixedSize Keep the icon slot square, ignoring cached and newly loaded aspect ratios.
+     * @param indexed Reuse cached previews and generate only for matching local files.
      * @param growPx Once the image arrives, allow this cell to **grow to this width**
      *   (px); 0 = keep the caller-given size. Used for directories: most directories
      *   have no cover, and growing on bind would make a screenful of folder icons
@@ -383,54 +398,96 @@ object Thumbs {
      *   changes `layoutParams` in a `post{}`, so adjusting the width in the same
      *   pass doesn't cost an extra layout.
      */
-    fun bind(view: ImageView, file: XFile, growPx: Int = 0) {
+    fun bind(view: ImageView, file: XFile, growPx: Int = 0, fixedSize: Boolean = false, indexed: Boolean = false) {
+        val html = isHtml(file)
+        if (!html && !(if (indexed) canThumbIndexed(file) else canThumb(file))) return
+        view.setTag(R.id.thumb_fixed_size, fixedSize)
         view.setTag(R.id.thumb_grow, growPx)
-        if (!canThumb(file)) return
         val key = keyOf(file)
+        val shapeKey = if (indexed) "index:$key" else key
         val ctx = view.context.applicationContext
-        applyKnownShape(view, key, growPx)
-        mem.get(key)?.let { fill(view, it, key); return }
-        if (recentlyFailed(ctx, key)) return
-        if (!eligible(ctx, file)) { failed[key] = System.currentTimeMillis(); return }
-        view.tag = key
-        waiters[key]?.let { it.add(view); return }
-        waiters[key] = arrayListOf(view)
+        val request = requestKey(file, key, indexed)
+        fun show(target: ImageView, bitmap: Bitmap) {
+            if (html) fillHtmlFavicon(target, bitmap) else fill(target, bitmap, shapeKey)
+        }
+        if (!html && !fixedSize) applyKnownShape(view, shapeKey, growPx)
+        mem.get(key)?.let { show(view, it); return }
+        if (html) {
+            view.tag = request
+            htmlBindings[view] = HtmlBinding(key, request)
+            if (failed[key]?.let { System.currentTimeMillis() - it < FAIL_COOLDOWN_MS } == true) return
+        } else if (!indexed) {
+            if (recentlyFailed(ctx, key)) return
+            if (!eligible(ctx, file)) { failed[key] = System.currentTimeMillis(); return }
+        }
+        view.tag = request
+        waiters[request]?.let { it.add(view); return }
+        waiters[request] = arrayListOf(view)
         val job = Runnable {
-            val now = SystemClock.elapsedRealtime()
-            if (now - lastTrimAt > TRIM_INTERVAL_MS) {
-                lastTrimAt = now
-                runCatching { trim(diskDir(ctx)) }
-            }
-            val bmp = runCatching { load(ctx, file, key) }.getOrNull()
-            if (bmp == null) {
-                failed[key] = System.currentTimeMillis()
-                val count = (failCount[key] ?: 0) + 1
-                failCount[key] = count
-                if (count >= BLACKLIST_THRESHOLD) addToBlacklist(ctx, key)
-            } else {
+            trimIfNeeded(ctx)
+            val bmp = runCatching {
+                when {
+                    html -> mem.get(key) ?: readDisk(ctx, key)
+                    indexed -> loadIndexed(ctx, file, key)
+                    else -> load(ctx, file, key)
+                }
+            }.getOrNull()
+            if (bmp != null) {
                 failed.remove(key)
                 failCount.remove(key)
                 mem.put(key, bmp)
+            } else if (html) {
+                failed[key] = System.currentTimeMillis()
+            } else if (!indexed) {
+                recordFailure(ctx, key)
             }
             main.post {
-                queued.remove(key)
-                val views = waiters.remove(key) ?: return@post
-                if (bmp != null) views.forEach { v -> if (v.tag == key) fill(v, bmp, key) }
+                queued.remove(request)
+                val views = waiters.remove(request) ?: return@post
+                if (bmp != null) views.forEach { v -> if (v.tag == request) show(v, bmp) }
             }
         }
-        queued[key] = job
+        queued[request] = job
         executor.execute(job)
+    }
+
+    private fun recordFailure(ctx: Context, key: String) {
+        failed[key] = System.currentTimeMillis()
+        val count = (failCount[key] ?: 0) + 1
+        failCount[key] = count
+        if (count >= BLACKLIST_THRESHOLD) addToBlacklist(ctx, key)
+    }
+
+    // A live request may read the backend. An indexed local request validates its own path.
+    private fun requestKey(file: XFile, key: String, indexed: Boolean): String = when {
+        !indexed -> key
+        file.scheme == "file" -> "index:$key:${file.path}"
+        else -> "index:$key"
     }
 
     /** Called when a directory collapses: drop not-yet-started generation tasks for [files] from the thread pool queue, so we're not queuing work for rows that are no longer visible. Tasks already running are unaffected (not force-interrupted). */
     fun cancelPending(files: Collection<XFile>) {
         for (f in files) {
             val key = keyOf(f)
-            val job = queued[key] ?: continue
-            if (executor.remove(job)) {
-                queued.remove(key)
-                waiters.remove(key)
-            }
+            cancelRequest(key)
+            cancelRequest(requestKey(f, key, indexed = true))
+        }
+    }
+
+    /** Drop a discarded view's request without affecting other views waiting for the same preview. */
+    internal fun unbind(view: ImageView) {
+        val request = view.tag as? String ?: return
+        view.tag = null
+        htmlBindings.remove(view)
+        val views = waiters[request] ?: return
+        if (views.remove(view) && views.isEmpty()) cancelRequest(request)
+    }
+
+    private fun cancelRequest(request: String) {
+        val job = queued[request] ?: return
+        if (executor.remove(job)) {
+            queued.remove(request)
+            waiters.remove(request)
         }
     }
 
@@ -485,11 +542,17 @@ object Thumbs {
 
     // ---- Internals ----
 
+    private fun fillHtmlFavicon(view: ImageView, bitmap: Bitmap) {
+        view.tag = null
+        view.scaleType = ImageView.ScaleType.FIT_CENTER
+        setThumbnailBitmap(view, bitmap)
+    }
+
     /** Tree-style rows (with an `infoBox` sibling view) adjust height to the image's aspect ratio — no crop, or centre-crop; see [fillAspect]; grid cells and other contexts keep the original fixed square + CENTER_CROP. */
     private fun fill(view: ImageView, bmp: Bitmap, key: String) {
         view.setPadding(0, 0, 0, 0)
         val box = (view.parent as? ViewGroup)?.findViewById<View>(R.id.infoBox)
-        if (box == null) {
+        if (box == null || view.getTag(R.id.thumb_fixed_size) == true) {
             view.tag = null
             view.scaleType = ImageView.ScaleType.CENTER_CROP
             setThumbnailBitmap(view, bmp)
@@ -567,10 +630,11 @@ object Thumbs {
         // horizontal sometimes and vertical other times". Their paths carry virtual
         // directory prefixes so they're already distinct; "same file from another
         // source still hits" doesn't apply to GUID-path virtual trees anyway.
-        val seed = if (f.isDir || hasCover(f)) {
-            "${f.scheme}:${f.path}:${f.lastModified}"
-        } else {
-            "${f.name}:${f.size}:${f.lastModified}"
+        val seed = when {
+            // An HTML file can reference a different icon after moving to another directory.
+            isHtml(f) -> "html\u0000${f.scheme}\u0000${f.path}\u0000${f.size}\u0000${f.lastModified}"
+            f.isDir || hasCover(f) -> "${f.scheme}:${f.path}:${f.lastModified}"
+            else -> "${f.name}:${f.size}:${f.lastModified}"
         }
         val d = MessageDigest.getInstance("MD5").digest(seed.toByteArray())
         return d.joinToString("") { "%02x".format(it) }
@@ -578,27 +642,82 @@ object Thumbs {
 
     private fun diskDir(ctx: Context): File = File(ctx.cacheDir, "thumbs").apply { mkdirs() }
 
-    private fun load(ctx: Context, file: XFile, key: String): Bitmap? {
+    private fun readDisk(ctx: Context, key: String): Bitmap? {
         val disk = File(diskDir(ctx), key)
-        if (disk.isFile) {
-            BitmapFactory.decodeFile(disk.path)?.let {
-                disk.setLastModified(System.currentTimeMillis()) // Disk LRU: record one use.
-                return it
-            }
+        if (!disk.isFile) return null
+        return BitmapFactory.decodeFile(disk.path)?.also {
+            disk.setLastModified(System.currentTimeMillis()) // Disk LRU: record one use.
         }
+    }
+
+    private fun load(ctx: Context, file: XFile, key: String): Bitmap? =
+        readDisk(ctx, key) ?: generateAndCache(ctx, file, key)
+
+    private fun loadIndexed(ctx: Context, file: XFile, key: String): Bitmap? {
+        mem.get(key)?.let { return it }
+        readDisk(ctx, key)?.let { return it }
+        if (file.scheme != "file" || file.isSymbolicLink || !canThumb(file)) return null
+        val local = File(file.path)
+        if (!local.isFile || !local.canRead() || local.length() != file.size ||
+            local.lastModified() != file.lastModified || recentlyFailed(ctx, key)) return null
+        return runCatching { generateAndCache(ctx, file, key) }.getOrNull().also {
+            if (it == null) recordFailure(ctx, key)
+        }
+    }
+
+    private fun generateAndCache(ctx: Context, file: XFile, key: String): Bitmap? {
         val raw = generate(ctx, file) ?: return null
         // Image itself is already ≤320: no need to save a separate thumbnail file
         // (saves disk + avoids a second lossy JPEG pass), hand the decode result
         // straight to the memory cache.
         if (OpenFiles.isImage(typed(file)) && maxOf(raw.width, raw.height) <= MAX_EDGE) return raw
-        val bmp = scaleTo(raw)
-        val png = bmp.hasAlpha()
-        val bytes = ByteArrayOutputStream().let { bos ->
-            bmp.compress(if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 85, bos)
-            bos.toByteArray()
+        return scaleTo(raw).also { writeDisk(ctx, key, it) }
+    }
+
+    /** Cache an icon from a preview the user opened. Binding a row only reads this cache. */
+    internal fun recordHtmlFavicon(context: Context, file: XFile, icon: Bitmap) {
+        if (!isHtml(file) || icon.isRecycled) return
+        val ctx = context.applicationContext
+        executor.execute {
+            if (icon.isRecycled) return@execute
+            val fingerprint = if (file.size != 0L || file.lastModified != 0L) file else {
+                runCatching { FsRegistry.of(file).stat(file.path) }.getOrNull()
+                    ?.let { file.copy(size = it.size, lastModified = it.lastModified) } ?: file
+            }
+            val key = keyOf(fingerprint)
+            val bitmap = runCatching { scaleTo(icon) }.getOrNull() ?: return@execute
+            trimIfNeeded(ctx)
+            writeDisk(ctx, key, bitmap)
+            mem.put(key, bitmap)
+            failed.remove(key)
+            main.post {
+                val current = mem.get(key) ?: return@post
+                val iterator = htmlBindings.entries.iterator()
+                while (iterator.hasNext()) {
+                    val (view, binding) = iterator.next()
+                    if (view.tag != binding.request) {
+                        iterator.remove()
+                    } else if (binding.key == key) {
+                        iterator.remove()
+                        fillHtmlFavicon(view, current)
+                    }
+                }
+            }
         }
-        runCatching { disk.writeBytes(bytes) }
-        return bmp
+    }
+
+    private fun writeDisk(ctx: Context, key: String, bitmap: Bitmap) {
+        runCatching {
+            val dir = diskDir(ctx)
+            val pending = File.createTempFile("thumb-", ".tmp", dir)
+            try {
+                val format = if (bitmap.hasAlpha()) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
+                val written = pending.outputStream().use { bitmap.compress(format, 85, it) }
+                if (written) pending.renameTo(File(dir, key))
+            } finally {
+                pending.delete()
+            }
+        }
     }
 
     private fun generate(ctx: Context, file: XFile): Bitmap? = when {
@@ -2041,6 +2160,14 @@ object Thumbs {
             (bmp.height * s).toInt().coerceAtLeast(1),
             true,
         )
+    }
+
+    private fun trimIfNeeded(ctx: Context) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastTrimAt > TRIM_INTERVAL_MS) {
+            lastTrimAt = now
+            runCatching { trim(diskDir(ctx)) }
+        }
     }
 
     private fun trim(dir: File) {

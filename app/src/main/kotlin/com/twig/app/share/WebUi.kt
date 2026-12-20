@@ -85,9 +85,9 @@ class WebUi(
             append(tb("bTree", "i-tree", ""))
             append(tb("bUp", "i-up", str(R.string.strip_up)))
             append("<span class=\"sep\"></span>")
-            append(tb("bDel", "i-x", str(R.string.share_web_delete)))
-            append(tb("bNew", "i-plus", str(R.string.share_web_new_folder)))
-            append(tb("bRen", "i-pen", str(R.string.share_web_rename)))
+            append(tb("bDel", "i-x", str(R.string.action_delete)))
+            append(tb("bNew", "i-plus", str(R.string.action_new_folder)))
+            append(tb("bRen", "i-pen", str(R.string.action_rename)))
             append("<label id=\"bUpload\" class=\"tb\" title=\"").append(attr(str(R.string.share_web_upload)))
                 .append("\">").append(icon("i-up-arrow", "")).append("<input id=\"fileInput\" type=\"file\" multiple hidden></label>")
             append(tb("bZip", "i-zip", str(R.string.share_web_zip)))
@@ -121,9 +121,9 @@ class WebUi(
             append(tb("vPrev", "i-prev", str(R.string.share_web_prev)))
             append(tb("vNext", "i-next", str(R.string.share_web_next)))
             append(tb("vSlide", "i-slide", str(R.string.slideshow)))
-            append(tb("vRen", "i-pen", str(R.string.share_web_rename)))
+            append(tb("vRen", "i-pen", str(R.string.action_rename)))
             append(tb("vDl", "i-dl", str(R.string.share_web_download)))
-            append(tb("vDel", "i-x", str(R.string.share_web_delete)))
+            append(tb("vDel", "i-x", str(R.string.action_delete)))
             append("<span class=\"spacer\"></span>")
             append(tb("vFs", "i-fs", str(R.string.action_fullscreen)))
             append(tb("vClose", "i-x", str(R.string.dialog_close)))
@@ -186,9 +186,9 @@ class WebUi(
         put("loading", str(R.string.share_web_loading))
         put("selectHint", str(R.string.share_web_select_hint))
         put("empty", str(R.string.share_web_empty))
-        put("newFolder", str(R.string.share_web_new_folder))
-        put("rename", str(R.string.share_web_rename))
-        put("del", str(R.string.share_web_delete))
+        put("newFolder", str(R.string.action_new_folder))
+        put("rename", str(R.string.action_rename))
+        put("del", str(R.string.action_delete))
         put("delConfirm", str(R.string.share_web_confirm_delete))
         put("copied", str(R.string.share_web_copied))
         put("copy", str(R.string.strip_copy))
@@ -208,6 +208,12 @@ class WebUi(
         put("saveFailed", str(R.string.share_web_save_failed))
         put("saved", str(R.string.viewer_saved))
         put("truncated", str(R.string.share_web_truncated))
+        put("conflictTitle", str(R.string.conflict_title))
+        put("applyAll", str(R.string.conflict_apply_all))
+        put("skip", str(R.string.conflict_skip))
+        put("renameAuto", str(R.string.conflict_rename))
+        put("overwrite", str(R.string.conflict_overwrite))
+        put("close", str(R.string.dialog_close))
         append('}')
     }
 
@@ -253,7 +259,7 @@ class WebUi(
         val parent = parentOf(req.path)
         sb.append(",\"parent\":").append(if (parent == null) "null" else jsonStr(parent))
         sb.append(",\"root\":").append(jsonStr(scopeLabel()))
-        sb.append(",\"writable\":").append(!cfg.readOnly && root.writable(dir) && dir.canWrite)
+        sb.append(",\"writable\":").append(!cfg.readOnly && root.writable(dir) && dir.isWritable)
         sb.append(",\"entries\":[")
         var first = true
         children.forEach { f ->
@@ -449,19 +455,28 @@ class WebUi(
     /**
      * Browser-side writes, distinguished by `?op=`:
      *  - `upload`: multipart/form-data, **written as it arrives** (see [Multipart]), no temporary file;
+     *  - `merge-folder` / `upload-file`: one child of the addressed directory, with file data
+     *    streamed through [SafeWrite] (the page's upload queue checks for collisions first and
+     *    resolves them with `overwrite` / `rename` / skip);
      *  - `mkdir` / `delete` / `rename`: also multipart (the front-end uses FormData everywhere);
      *  - `write`: save a text file from the inline editor, in the encoding it was read with;
      *  - `copy` / `move`: transfer marked entries into `dst` (drag onto a tree folder).
      */
     fun post(req: HttpRequest, res: HttpResponder) {
-        val dir = root.resolve(req.path)
+        val op = req.query["op"]
+        val transfer = op == "merge-folder" || op == "upload-file"
+        val dir = root.resolve(req.path, followLinks = !transfer)
         if (dir == null || !dir.isDir) { res.sendText(404, "Not found"); return }
-        if (!root.writable(dir) || !dir.canWrite) { res.sendText(403, "Read-only"); return }
+        if (!root.writable(dir) || !dir.isWritable) { res.sendText(403, "Read-only"); return }
+        if (transfer) {
+            uploadEntry(req, res, dir, folder = op == "merge-folder")
+            return
+        }
         val boundary = boundaryOf(req.header("content-type"))
             ?: run { res.sendText(400, "Expected multipart/form-data"); return }
         val fs = FsRegistry.of(dir)
 
-        when (req.query["op"]) {
+        when (op) {
             "upload" -> {
                 var count = 0
                 try {
@@ -536,9 +551,9 @@ class WebUi(
             "copy", "move" -> {
                 val f = fields(req.body, boundary)
                 val dst = f["dst"]?.firstOrNull() ?: run { res.sendText(400, "Missing dst"); return }
-                val dest = root.resolve(dst) ?: run { res.sendText(404, "Destination not found"); return }
+                val dest = root.resolve(dst, followLinks = false) ?: run { res.sendText(404, "Destination not found"); return }
                 if (!dest.isDir) { res.sendText(400, "Destination is not a directory"); return }
-                if (!root.writable(dest) || !dest.canWrite) { res.sendText(403, "Destination is read-only"); return }
+                if (!root.writable(dest) || !dest.isWritable) { res.sendText(403, "Destination is read-only"); return }
                 val names = f["name"].orEmpty().mapNotNull { safeName(it) }
                 if (names.isEmpty()) { res.sendText(400, "Bad name"); return }
                 val byName = root.list(dir).associateBy { it.name }
@@ -558,6 +573,50 @@ class WebUi(
             }
             else -> res.sendText(400, "Unknown op")
         }
+    }
+
+    private fun uploadEntry(req: HttpRequest, res: HttpResponder, dir: XFile, folder: Boolean) {
+        val name = req.query["name"]
+        if (name.isNullOrEmpty() || name == "." || name == ".." ||
+            name.any { it == '/' || it == '\\' || it == '\u0000' }
+        ) {
+            res.sendText(400, "Bad name")
+            return
+        }
+        val fs = FsRegistry.of(dir)
+        val checking = !folder && req.query["check"] == "1"
+        // Include hidden entries in collision checks so creating a file cannot target them.
+        val children = if (checking) root.list(dir) else fs.list(dir)
+        val existing = children.firstOrNull { it.name == name }
+        if (existing != null && (existing.isSymbolicLink || existing.isDir != folder)) {
+            res.sendText(409, "Cannot copy over ${existing.name}")
+            return
+        }
+        val rename = !folder && !checking && req.query["rename"] == "1"
+        if (!folder && existing != null && !rename && req.query["overwrite"] != "1") {
+            res.send(412)
+            return
+        }
+        if (!folder && !checking && !rename && existing != null && !fs.atomicOverwrite() &&
+            children.any { it.name == name + SafeWrite.PART_SUFFIX }
+        ) {
+            res.sendText(409, "Temporary file already exists for $name")
+            return
+        }
+        try {
+            if (folder && existing == null) fs.mkdir(dir, name)
+            if (!folder && !checking) {
+                val target = if (rename) {
+                    CopyEngine.freeName(children.mapTo(HashSet()) { it.name }, name)
+                } else name
+                SafeWrite.replace(fs, dir, target, existing.takeUnless { rename }, fallbackToDirect = false) { out ->
+                    req.body.pump(out)
+                }
+            }
+        } finally {
+            if (!checking) root.invalidate(dir.path)
+        }
+        res.send(204)
     }
 
     /**

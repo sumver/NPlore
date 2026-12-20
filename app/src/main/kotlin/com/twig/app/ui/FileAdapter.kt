@@ -9,6 +9,8 @@ import android.graphics.Typeface
 import android.graphics.Rect
 import android.graphics.Outline
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.TextPaint
@@ -32,12 +34,13 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.appcompat.widget.PopupMenu
+import androidx.recyclerview.widget.AdapterListUpdateCallback
 import androidx.recyclerview.widget.DiffUtil
-import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.twig.app.AppDetails
 import com.twig.app.FileInfo
 import com.twig.app.FileSniff
+import com.twig.app.GitFileSystem
 import com.twig.app.OpenFiles
 import com.twig.app.PlaybackStore
 import com.twig.app.Prefs
@@ -52,6 +55,13 @@ import com.twig.app.databinding.ItemThumbCellBinding
 import com.twig.core.FsRegistry
 import com.twig.core.XFile
 import com.twig.core.UnixPermissions
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The whole tree's adapter (files / directories / storages / groups / servers / action rows),
@@ -63,8 +73,10 @@ import com.twig.core.UnixPermissions
  * - 0: tree-style list; 1/2: eligible files render as grid cells (media-only / all files),
  *   directories and expandable items (archives) still take a full row, tree expansion logic
  *   is unchanged. Websites use cells only in all-files mode.
+ * - 3: compact tree-style list with icon-sized thumbnails and the selected sort order.
  * Thumbnails (when [thumbs] is on): the tree-row icon is replaced with a larger thumbnail;
- * grid cells are filled with thumbnails; when off, cells show only the type icon.
+ * compact rows keep the regular icon size; grid cells are filled with thumbnails.
+ * When off, rows and cells show only the type icon.
  */
 class FileAdapter(
     private val density: Int,
@@ -82,14 +94,76 @@ class FileAdapter(
     private val textSize: Int = density,
     private val onInfo: (PaneViewModel.FileNode) -> Unit = {},
     private val onInfoLongClick: (PaneViewModel.FileNode) -> Unit = {},
+    private val onDefaultApp: (PaneViewModel.InfoNode) -> Unit = {},
+    private val propertiesScope: CoroutineScope? = null,
     /** External multi-file picking always selects rows, regardless of the normal selection preference. */
     private val selectFilesByRow: Boolean = false,
+    private val selection: PaneSelection = PaneSelection(),
     private val onSqliteCommand: (SqliteNode, SqliteCommand) -> Unit = { _, _ -> },
+    private val onSqliteFocus: (SqliteDataNode) -> Unit = {},
     private val onSqlitePage: (SqliteDataNode, Int) -> Unit = { _, _ -> },
     private val onSqliteFilter: (SqliteDataNode, Int) -> Unit = { _, _ -> },
     private val onSqliteSort: (SqliteDataNode, Int) -> Unit = { _, _ -> },
     private val onSqliteCell: (SqliteDataNode, Int, Int) -> Unit = { _, _, _ -> },
-) : ListAdapter<PaneViewModel.Node, RecyclerView.ViewHolder>(DIFF) {
+    /**
+     * Tap on the row's type icon. Defaults to [onClick]; the file tree routes it to
+     * the "keep this branch" gesture (see `PaneViewModel.toggleKeepingOpen`) — the
+     * branch it opens survives the accordion.
+     */
+    private val onIconClick: ((PaneViewModel.Node) -> Unit)? = null,
+    private val onEditUnixField: (PaneViewModel.InfoNode, FileInfo.UnixField, Long) -> Unit = { _, _, _ -> },
+) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+
+    var currentList: List<PaneViewModel.Node> = emptyList()
+        private set
+    private var listGeneration = 0
+    private val listUpdates = AdapterListUpdateCallback(this)
+
+    override fun getItemCount(): Int = currentList.size
+    private fun getItem(position: Int) = currentList[position]
+
+    fun submitList(
+        rows: List<PaneViewModel.Node>?,
+        beforeCommit: (() -> Unit)? = null,
+        onCommitted: (() -> Unit)? = null,
+    ) {
+        val previous = currentList
+        val next = rows ?: emptyList()
+        val generation = ++listGeneration
+        if (previous === next) {
+            onCommitted?.invoke()
+            return
+        }
+        fun commit(dispatch: () -> Unit) {
+            beforeCommit?.invoke()
+            currentList = next
+            dispatch()
+            reconcileSelection(next)
+            onCommitted?.invoke()
+        }
+        if (previous.isEmpty()) {
+            commit { notifyItemRangeInserted(0, next.size) }
+        } else if (next.isEmpty()) {
+            commit { notifyItemRangeRemoved(0, previous.size) }
+        } else {
+            listExecutor.execute {
+                val ordered = OrderedRowUpdates.calculate(previous, next)
+                val diff = if (ordered == null) DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+                    override fun getOldListSize() = previous.size
+                    override fun getNewListSize() = next.size
+                    override fun areItemsTheSame(old: Int, new: Int) = previous[old].key == next[new].key
+                    override fun areContentsTheSame(old: Int, new: Int) = previous[old] == next[new]
+                }) else null
+                mainHandler.post {
+                    if (generation == listGeneration) commit {
+                        if (ordered != null) ordered.dispatchTo(listUpdates)
+                        else diff!!.dispatchUpdatesTo(listUpdates)
+                    }
+                }
+            }
+        }
+    }
+
 
     var onItemDrag: ((RecyclerView.ViewHolder) -> Unit)? = null
 
@@ -148,6 +222,7 @@ class FileAdapter(
         val previous = playbackProgress.orEmpty()
         val next = playbackSnapshot(ctx)
         playbackProgress = next
+        if (previous == next) return
         currentList.forEachIndexed { index, node ->
             val file = (node as? PaneViewModel.FileNode)?.file ?: return@forEachIndexed
             if (videoFile(file)) {
@@ -170,7 +245,7 @@ class FileAdapter(
     private fun isCell(n: PaneViewModel.Node): Boolean = when (n) {
         is PaneViewModel.WebsiteNode -> gridMode == 2 && !n.reordering
         is PaneViewModel.FileNode -> (if (n.gridMode >= 0) n.gridMode else gridMode).let { mode ->
-            mode > 0 && n.label == null && !n.file.isDir && !n.expandable &&
+            mode in 1..2 && n.label == null && !n.file.isDir && !n.expandable &&
                 !n.file.scheme.startsWith("git") && (mode == 2 || Thumbs.canThumb(n.file))
         }
         else -> false
@@ -180,23 +255,30 @@ class FileAdapter(
     var currentKey: String? = null
 
     // Bulk selections retain a predictable fallback anchor.
-    private val selected = LinkedHashSet<String>()
-    private var rangeAnchor: String? = null
+    private val selected get() = selection.keys
+    private fun selectionKey(node: PaneViewModel.FileNode): String = PaneViewModel.fileKey(node.file)
+    private class RangeRow(val key: String, val searchGroupKey: String?) {
+        fun matches(node: PaneViewModel.Node): Boolean =
+            node is PaneViewModel.FileNode && node.key == key && node.searchGroupKey == searchGroupKey
+    }
+    private fun rangeRow(node: PaneViewModel.FileNode) = RangeRow(node.key, node.searchGroupKey)
+
+    private var rangeAnchor: RangeRow? = null
     private var rangeSelect = true
 
     private fun resetRangeAnchor() {
-        rangeAnchor = selected.lastOrNull()
+        rangeAnchor = currentList.filterIsInstance<PaneViewModel.FileNode>().lastOrNull { selectionKey(it) in selected }?.let(::rangeRow)
         rangeSelect = true
     }
-    /** Identifier of the directory containing the current selection (scheme:parentPath); cleared when selecting across directories. */
-    private var selectParent: String? = null
+    fun selectedItems(): List<XFile> {
+        if (selected.isEmpty()) return emptyList()
+        val visible = currentList.filterIsInstance<PaneViewModel.FileNode>()
+            .filter { selectionKey(it) in selected }.map { it.file }.distinctBy { PaneViewModel.fileKey(it) }
+        val live = visible.mapTo(HashSet()) { PaneViewModel.fileKey(it) }
+        return visible + selection.files.filterKeys { it in selected && it !in live }.values
+    }
 
-    fun selectedItems(): List<XFile> =
-        currentList.filterIsInstance<PaneViewModel.FileNode>()
-            .filter { selected.contains(it.key) }
-            .map { it.file }
-
-    fun isSelected(node: PaneViewModel.FileNode): Boolean = selected.contains(node.key)
+    fun isSelected(node: PaneViewModel.FileNode): Boolean = selected.contains(selectionKey(node))
 
     /** Read selection state at click time: selection payloads deliberately keep listeners intact. */
     private fun clickFileRow(node: PaneViewModel.FileNode, ctx: Context) {
@@ -211,7 +293,6 @@ class FileAdapter(
         rangeSelect = true
         if (selected.isEmpty()) return
         selected.clear()
-        selectParent = null
         refreshSelection()
         onSelectionChanged()
     }
@@ -219,29 +300,26 @@ class FileAdapter(
     /**
      * Three-state cycle for the check button (only for "expanded directories"):
      * ① select the parent directory itself → ② switch to selecting the expanded direct children
-     * (excluding the parent) → ③ clear all selections.
+     * (excluding the parent) → ③ clear this branch’s selections.
      * Unexpanded directories / files keep the normal toggle behaviour.
      */
     fun cycleSelection(node: PaneViewModel.FileNode) {
         if (!(node.file.isDir && node.expanded)) return toggleSelection(node)
         val kids = directChildren(node)
         if (kids.isEmpty()) return toggleSelection(node)
-        val parentSelected = selected.contains(node.key)
-        val kidsAllSelected = kids.all { selected.contains(it.key) }
+        val parentSelected = selected.contains(selectionKey(node))
+        val kidsAllSelected = kids.all { selected.contains(selectionKey(it)) }
         when {
             parentSelected -> { // ② parent → children
-                selected.clear()
-                selectParent = "${kids[0].file.scheme}:${kids[0].file.parentPath}"
-                kids.forEach { selected.add(it.key) }
+                selected.remove(selectionKey(node))
+                kids.forEach { selected.add(selectionKey(it)) }
             }
-            kidsAllSelected -> { // ③ children → clear
-                selected.clear()
-                selectParent = null
+            kidsAllSelected -> { // ③ children → clear this branch
+                kids.forEach { selected.remove(selectionKey(it)) }
             }
             else -> { // ① none → parent directory
-                selected.clear()
-                selectParent = "${node.file.scheme}:${node.file.parentPath}"
-                selected.add(node.key)
+                kids.forEach { selected.remove(selectionKey(it)) }
+                selected.add(selectionKey(node))
             }
         }
         resetRangeAnchor()
@@ -254,7 +332,7 @@ class FileAdapter(
      *  same key/depth positioning). */
     private fun directChildren(node: PaneViewModel.Node): List<PaneViewModel.FileNode> {
         val list = currentList
-        val i = list.indexOfFirst { it.key == node.key }
+        val i = list.indexOfFirst { it === node }.takeIf { it >= 0 } ?: list.indexOfFirst { it.key == node.key }
         if (i < 0) return emptyList()
         val res = ArrayList<PaneViewModel.FileNode>()
         var j = i + 1
@@ -269,76 +347,94 @@ class FileAdapter(
     /** Whether this node has selectable direct children (the "Select all" entry under search results / favorites uses this to decide whether to show). */
     fun hasChildren(node: PaneViewModel.Node): Boolean = directChildren(node).isNotEmpty()
 
-    /** Selection for virtual directories (search results / favorites): select/deselect all direct children below —
-     *  two states only, no "select the parent itself" state (the virtual row itself is not an object that can be
-     *  copied or deleted). Results may span multiple real directories, so the "same-directory multi-select" limit
-     *  is not applied — copy / delete operations already work on arbitrary XFile lists, and tree / space-map
-     *  multi-select has long allowed cross-directory selection; see mapSelected in [PaneFragment]. */
+    /** Toggle only this virtual directory’s direct children, preserving checks in other branches. */
     fun toggleChildrenSelection(node: PaneViewModel.Node) {
         val kids = directChildren(node)
         if (kids.isEmpty()) return
-        val allSelected = kids.all { selected.contains(it.key) }
-        selected.clear()
-        selectParent = null
-        if (!allSelected) kids.forEach { selected.add(it.key) }
+        val allSelected = kids.all { selected.contains(selectionKey(it)) }
+        if (allSelected) kids.forEach { selected.remove(selectionKey(it)) }
+        else kids.forEach { selected.add(selectionKey(it)) }
         resetRangeAnchor()
         refreshSelection()
         onSelectionChanged()
     }
 
-    /** Replace the current selection wholesale with a batch of files (selected images in the image viewer come
-     *  back to the tree and highlight in sync). Subsequent on-tree selection treats the directory of the first
-     *  file as the "same directory" — cross-directory selections still clear first as usual. */
+    /** Apply one selection change to matching direct children and publish it in one update. */
+    internal fun changeChildSelection(
+        folder: PaneViewModel.Node,
+        scheme: String,
+        matches: (XFile) -> Boolean,
+        checked: (Boolean) -> Boolean,
+    ): Int {
+        val seen = HashSet<String>()
+        var changed = false
+        for (node in directChildren(folder)) {
+            val file = node.file
+            if (file.scheme != scheme || node.label != null || !matches(file)) continue
+            val key = selectionKey(node)
+            if (!seen.add(key)) continue
+            val wasChecked = key in selected
+            val nowChecked = checked(wasChecked)
+            if (nowChecked == wasChecked) continue
+            if (nowChecked) selected.add(key) else selected.remove(key)
+            changed = true
+        }
+        if (changed) {
+            resetRangeAnchor()
+            refreshSelection()
+            onSelectionChanged()
+        }
+        return seen.size
+    }
+
+    /** Replace all checks, including entries returned by the image viewer. */
     fun setSelection(files: List<XFile>) {
         selected.clear()
         files.forEach { selected.add(PaneViewModel.fileKey(it)) }
-        selectParent = files.firstOrNull()?.let { "${it.scheme}:${it.parentPath}" }
-        if (selected.isEmpty()) selectParent = null
+        files.forEach { selection.files[PaneViewModel.fileKey(it)] = it }
         resetRangeAnchor()
         refreshSelection()
         onSelectionChanged()
     }
 
-    /** Toggle selection; only same-directory multi-select allowed, switching directories clears the old selection first. */
+    /** Toggle one source without changing checks in other directories. */
     fun toggleSelection(node: PaneViewModel.FileNode) {
-        val parent = "${node.file.scheme}:${node.file.parentPath}"
-        if (selected.isNotEmpty() && parent != selectParent) {
-            selected.clear() // different directory → cancel previous selection
-        }
-        selectParent = parent
-        if (!selected.add(node.key)) selected.remove(node.key)
-        rangeAnchor = node.key
+        val key = selectionKey(node)
+        selection.files[key] = node.file
+        if (!selected.add(key)) selected.remove(key)
+        rangeAnchor = rangeRow(node)
         rangeSelect = isSelected(node)
-        if (selected.isEmpty()) selectParent = null
         refreshSelection()
         onSelectionChanged()
     }
 
-    /** Repeat the last check/uncheck action across displayed siblings, including both endpoints. */
+    /** Repeat the last check/uncheck action across displayed siblings or one search group, including both endpoints. */
     fun selectRangeTo(node: PaneViewModel.FileNode): Boolean {
         if (node.label != null || (selectFilesByRow && node.file.isDir)) return false
         val anchorKey = rangeAnchor ?: return false
         val rows = currentList
-        val start = rows.indexOfFirst { it.key == anchorKey }
-        val end = rows.indexOfFirst { it.key == node.key }
+        val start = rows.indexOfFirst(anchorKey::matches)
+        val endpoint = rangeRow(node)
+        val end = rows.indexOfFirst(endpoint::matches)
         val anchor = rows.getOrNull(start) as? PaneViewModel.FileNode ?: return false
-        if (end < 0 || anchor.depth != node.depth || anchor.file.scheme != node.file.scheme ||
-            anchor.file.parentPath != node.file.parentPath) return false
+        val searchGroupKey = node.searchGroupKey
+        fun inRangeGroup(row: PaneViewModel.FileNode): Boolean =
+            row.depth == node.depth && row.searchGroupKey == searchGroupKey &&
+                (searchGroupKey != null || (row.file.scheme == node.file.scheme &&
+                    row.file.parentPath == node.file.parentPath))
+        if (end < 0 || !inRangeGroup(anchor)) return false
         // Tree identity matters too: a directory can appear under multiple roots or favorites.
         fun treeParent(index: Int): String? = (index - 1 downTo 0)
             .firstOrNull { rows[it].depth < node.depth }?.let { rows[it].key }
-        if (treeParent(start) != treeParent(end)) return false
+        if (searchGroupKey == null && treeParent(start) != treeParent(end)) return false
         for (index in minOf(start, end)..maxOf(start, end)) {
             val sibling = rows[index] as? PaneViewModel.FileNode ?: continue
-            if (sibling.depth == node.depth && sibling.label == null &&
-                sibling.file.scheme == node.file.scheme && sibling.file.parentPath == node.file.parentPath &&
-                (!selectFilesByRow || !sibling.file.isDir)) {
-                if (rangeSelect) selected.add(sibling.key) else selected.remove(sibling.key)
+            if (inRangeGroup(sibling) && sibling.label == null && (!selectFilesByRow || !sibling.file.isDir)) {
+                if (rangeSelect) selected.add(selectionKey(sibling)) else selected.remove(selectionKey(sibling))
             }
         }
         // The endpoint becomes the next anchor, including for ranges selected upwards.
-        rangeAnchor = node.key
-        if (selected.isEmpty()) selectParent = null
+        rangeAnchor = rangeRow(node)
         refreshSelection()
         onSelectionChanged()
         return true
@@ -346,23 +442,19 @@ class FileAdapter(
 
     private val appExpanded = HashMap<String, MutableSet<AppDetails.Kind>>()
 
-    /** Drop selected keys that no longer appear in the tree — collapsing a directory removes its (and its
-     *  expanded sub-directories') rows from the list without going through [toggleSelection], so without this
-     *  the checkbox state would survive a collapse and reappear checked when the directory is re-expanded. */
-    override fun onCurrentListChanged(
-        previousList: MutableList<PaneViewModel.Node>,
-        currentList: MutableList<PaneViewModel.Node>,
-    ) {
-        super.onCurrentListChanged(previousList, currentList)
+    /** Folding a branch clears its checks; other visible branches keep their selection. */
+    private fun reconcileSelection(currentList: List<PaneViewModel.Node>) {
         appExpanded.keys.retainAll(currentList.filterIsInstance<PaneViewModel.InfoNode>().mapTo(HashSet()) { it.key })
-        if (selected.isEmpty() && rangeAnchor == null) return
-        val liveKeys = currentList.mapTo(HashSet()) { it.key }
+        val files = currentList.filterIsInstance<PaneViewModel.FileNode>()
+        val liveKeys = files.mapTo(HashSet()) { selectionKey(it) }
         val changed = selected.retainAll(liveKeys)
-        if (rangeAnchor !in liveKeys) resetRangeAnchor()
-        if (changed) {
-            if (selected.isEmpty()) selectParent = null
-            onSelectionChanged()
+        selection.files.keys.retainAll(selected)
+        files.forEach {
+            if (selectionKey(it) in selected) selection.files[selectionKey(it)] = it.file
         }
+        val anchor = rangeAnchor
+        if (anchor != null && files.none(anchor::matches)) rangeAnchor = null
+        if (changed) onSelectionChanged()
     }
 
     override fun getItemViewType(position: Int): Int {
@@ -411,7 +503,13 @@ class FileAdapter(
     }
 
     private inner class SqliteDataVH(private val binding: ItemSqliteDataBinding) : RecyclerView.ViewHolder(binding.root) {
-        fun bind(node: SqliteDataNode) = binding.sqliteGrid.bind(node, { onSqlitePage(node, it) }, { row, column -> onSqliteCell(node, row, column) }, { onSqliteSort(node, it) }, { onSqliteFilter(node, it) })
+        fun bind(node: SqliteDataNode) = binding.sqliteGrid.bind(node,
+            load = { onSqlitePage(node, it) },
+            cell = { row, column -> onSqliteCell(node, row, column) },
+            header = { onSqliteSort(node, it) },
+            filter = { onSqliteFilter(node, it) },
+            focus = { onSqliteFocus(node) },
+        )
         fun release() = binding.sqliteGrid.release()
     }
     private inner class SqliteInfoVH(private val card: SqliteInfoView) : RecyclerView.ViewHolder(card) {
@@ -448,6 +546,7 @@ class FileAdapter(
     override fun onViewRecycled(holder: RecyclerView.ViewHolder) {
         if (holder is SqliteDataVH) holder.release()
         if (holder is SqliteInfoVH) (holder.itemView as SqliteInfoView).release()
+        if (holder is InfoVH) holder.release()
         (holder.itemView as? InfoCardLayout)?.resetPage()
         if (holder is VH) {
             attachedCountRows.remove(holder)
@@ -520,15 +619,27 @@ class FileAdapter(
         }
 
     private fun refreshSelection() {
+        currentList.filterIsInstance<PaneViewModel.FileNode>().forEach {
+            if (selectionKey(it) in selected) selection.files[selectionKey(it)] = it.file
+        }
+        selection.files.keys.retainAll(selected)
         if (itemCount > 0) notifyItemRangeChanged(0, itemCount, PAYLOAD_SELECTION)
     }
 
-    /** Returning from a resolver can change default openers; leave row geometry and thumbnails alone. */
-    fun refreshDefaultAppIcons() {
+    /** Rebind the icon slot after an opener changes, preserving row geometry and thumbnails. */
+    internal fun refreshDefaultAppIcons(key: String) {
         currentList.forEachIndexed { index, node ->
-            val file = (node as? PaneViewModel.FileNode)?.file ?: return@forEachIndexed
-            if (!file.isDir && file.extension.isNotEmpty() && FileIcons.baseIconRes(file) == R.drawable.ic_file &&
-                !(thumbs && Thumbs.canThumb(file))) notifyItemChanged(index, PAYLOAD_APP_ICON)
+            if (node !is PaneViewModel.FileNode || node.label != null) return@forEachIndexed
+            val file = node.file
+            if (!file.isDir && DefaultApps.key(file) == key) notifyItemChanged(index, PAYLOAD_APP_ICON)
+        }
+    }
+
+    internal fun refreshDefaultAppProperties(key: String) {
+        currentList.forEachIndexed { index, node ->
+            if (node is PaneViewModel.InfoNode && !node.selection && DefaultApps.key(node.file) == key &&
+                DefaultApps.supports(node.file)
+            ) notifyItemChanged(index)
         }
     }
 
@@ -565,9 +676,14 @@ class FileAdapter(
         }
     }
 
+    private fun rowName(ctx: Context, node: PaneViewModel.FileNode): String =
+        node.label ?: if (node.indexBrowse) node.file.name else FileIcons.displayName(ctx, node.file)
+
     /** Grid cell: square thumbnail + corner grey checkbox, file name is toggleable. Indentation is omitted; the parent is the directory row above. */
     inner class CellVH(private val b: ItemThumbCellBinding) : RecyclerView.ViewHolder(b.root) {
-        fun bindDefaultAppIcon(node: PaneViewModel.FileNode) { FileIcons.bind(b.thumb, node.file) }
+        fun bindDefaultAppIcon(node: PaneViewModel.FileNode) {
+            if (!node.indexBrowse) FileIcons.bind(b.thumb, node.file, useSavedDefault = true)
+        }
         fun bindPlaybackProgress(node: PaneViewModel.FileNode) {
             b.thumb.playbackFraction = playbackFraction(b.root.context, node.file)
         }
@@ -578,9 +694,12 @@ class FileAdapter(
             b.thumbBox.layoutParams = b.thumbBox.layoutParams.apply { height = edge }
             if (gridNames) {
                 b.cellName.visibility = View.VISIBLE
-                b.cellName.text = when (node) {
-                    is PaneViewModel.WebsiteNode -> node.site.name
-                    is PaneViewModel.FileNode -> node.file.name
+                when (node) {
+                    is PaneViewModel.WebsiteNode -> {
+                        b.cellName.clearMatches()
+                        b.cellName.text = node.site.name
+                    }
+                    is PaneViewModel.FileNode -> b.cellName.bindName(rowName(ctx, node), node.searchTerms)
                     else -> return
                 }
                 b.cellName.setTextSize(TypedValue.COMPLEX_UNIT_SP, metaSp + 0.5f)
@@ -591,6 +710,7 @@ class FileAdapter(
             LinkTargets.clear(b.linkTarget)
             b.linkTarget.setTextSize(TypedValue.COMPLEX_UNIT_SP, metaSp)
             b.thumb.resetThumbnail()
+            b.thumb.keptOpen = (node as? PaneViewModel.FileNode)?.keptOpen == true
             b.thumb.symbolicLink = (node as? PaneViewModel.FileNode)?.file?.isSymbolicLink == true
             b.thumb.tag = null
             b.thumb.scaleType = ImageView.ScaleType.FIT_CENTER
@@ -617,9 +737,14 @@ class FileAdapter(
                 return
             }
             node as PaneViewModel.FileNode
-            if (gridNames) LinkTargets.bind(b.linkTarget, node.file)
-            FileIcons.bind(b.thumb, node.file, onTyped(this, node.file))
-            if (thumbs) Thumbs.bind(b.thumb, node.file)
+            if (node.indexBrowse) {
+                b.thumb.setImageResource(FileIcons.baseIconRes(node.file))
+                if (thumbs) Thumbs.bind(b.thumb, node.file, indexed = true)
+            } else {
+                if (gridNames) LinkTargets.bind(b.linkTarget, node.file)
+                FileIcons.bind(b.thumb, node.file, onTyped(this, node.file), useSavedDefault = true)
+                if (thumbs) Thumbs.bind(b.thumb, node.file)
+            }
             bindPlaybackProgress(node)
             b.cellCheck.visibility = View.VISIBLE
             b.infoToggle.visibility = View.VISIBLE
@@ -627,6 +752,7 @@ class FileAdapter(
             bindSelection(node)
             b.cellCheck.setOnClickListener { toggleSelection(node) }
             b.cellCheck.setOnLongClickListener { selectRangeTo(node); true }
+            b.infoToggle.visibility = View.VISIBLE
             b.infoToggle.setOnClickListener { onInfo(node) }
             b.infoToggle.setOnLongClickListener { onInfoLongClick(node); true }
             b.thumb.setOnClickListener { onClick(node) }
@@ -638,7 +764,7 @@ class FileAdapter(
         }
 
         fun bindSelection(node: PaneViewModel.FileNode) {
-            val isSel = selected.contains(node.key)
+            val isSel = selected.contains(selectionKey(node))
             b.root.isActivated = isSel
             tintCheck(b.cellCheck, isSel, offAlpha = 0.55f)
         }
@@ -652,10 +778,24 @@ class FileAdapter(
      * left and right.
      */
     inner class InfoVH(private val b: ItemInfoCardBinding) : RecyclerView.ViewHolder(b.root) {
+        private var defaultAppJob: Job? = null
+        // The pane stays LTR, so use the localized context for the properties alignment.
+        private val rtlLocale =
+            b.root.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+
+        fun release() {
+            defaultAppJob?.cancel()
+        }
+
 
         init {
             // The copy icon at the end of the name / path rows is a ClickableSpan; rely on it to dispatch clicks
             b.infoBody.movementMethod = LinkMovementMethod.getInstance()
+            if (rtlLocale) {
+                b.infoBody.textAlignment = View.TEXT_ALIGNMENT_VIEW_END
+                b.defaultApp.layoutDirection = View.LAYOUT_DIRECTION_RTL
+                b.defaultAppValue.textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+            }
         }
 
         fun bind(node: PaneViewModel.InfoNode) {
@@ -672,6 +812,7 @@ class FileAdapter(
         }
 
         private fun bindContent(node: PaneViewModel.InfoNode) {
+            release()
             val ctx = b.root.context
             val dpi = ctx.resources.displayMetrics.density
             (b.tabBar.layoutParams as LinearLayout.LayoutParams).marginStart =
@@ -679,6 +820,8 @@ class FileAdapter(
             b.infoBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, metaSp + 1.5f)
             b.infoBody.visibility = View.VISIBLE
             b.btnHash.visibility = View.GONE
+            b.indexStatus.visibility = View.GONE
+            b.defaultApp.visibility = View.GONE
             b.appGroups.visibility = View.GONE
             b.appGroups.removeAllViews()
             // Persistent spinner for directory stats or the currently selected section's metadata.
@@ -719,7 +862,13 @@ class FileAdapter(
             } else {
                 // Directory's recursive stats are appended at the end of the "basic" section, updating in real time as scanning progresses
                 val stat = node.dirStat
-                val rows = if (sectionIndex == 0 && stat != null) {
+                if (sectionIndex == 0 && stat != null && (node.file.isDir || node.selection)) {
+                    val status = stat.label(ctx)
+                    b.indexStatus.visibility = if (status.isEmpty()) View.GONE else View.VISIBLE
+                    b.indexStatus.text = status
+                    b.indexStatus.setOnClickListener(null)
+                }
+                val rows = if (sectionIndex == 0 && stat != null && !node.selection) {
                     d.sections[0].rows + FileInfo.dirStatRows(ctx, stat)
                 } else {
                     d.sections[sectionIndex].rows
@@ -728,10 +877,36 @@ class FileAdapter(
                 b.infoBody.text = when {
                     section.loading -> ctx.getString(R.string.info_loading)
                     rows.isEmpty() && section.appGroups.isEmpty() -> ctx.getString(R.string.info_failed)
-                    else -> renderRows(rows, section.dividerBefore)
+                    else -> renderRows(
+                        rows, section.dividerBefore, section.unixEdits,
+                    ) { field, value -> onEditUnixField(node, field, value) }
+                }
+                if (sectionIndex == 0 && !node.selection && DefaultApps.supports(node.file)) {
+                    bindDefaultApp(node)
                 }
                 if (section.appGroups.isNotEmpty()) renderAppGroups(node, section.appGroups)
             }
+        }
+
+        private fun bindDefaultApp(node: PaneViewModel.InfoNode) {
+            val ctx = b.root.context
+            val kind = DefaultApps.displayedBuiltIn(node)
+            val fallbackIcon = ContextCompat.getDrawable(ctx, R.drawable.ic_open_with)
+            b.defaultAppChevron.rotation = if (rtlLocale) 180f else 0f
+            b.defaultAppLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, metaSp + 1.5f)
+            b.defaultAppValue.setTextSize(TypedValue.COMPLEX_UNIT_SP, metaSp + 1.5f)
+            b.defaultAppValue.setText(R.string.info_loading)
+            b.defaultAppIcon.setImageDrawable(fallbackIcon)
+            b.defaultApp.visibility = View.VISIBLE
+            b.defaultApp.setOnClickListener { onDefaultApp(node) }
+            fun render(choice: DefaultApps.Choice) {
+                b.defaultAppValue.text = choice.label
+                b.defaultAppIcon.setImageDrawable(choice.icon ?: fallbackIcon)
+            }
+            defaultAppJob = propertiesScope?.launch {
+                render(withContext(Dispatchers.IO) { DefaultApps.current(ctx, node.file, kind) })
+            }
+            if (propertiesScope == null) render(DefaultApps.current(ctx, node.file, kind))
         }
 
         private fun renderAppGroups(node: PaneViewModel.InfoNode, groups: List<AppDetails.Group>) {
@@ -745,6 +920,7 @@ class FileAdapter(
             }.resourceId
             fun textView(text: CharSequence, actionable: Boolean = false) = android.widget.TextView(ctx).apply {
                 this.text = text
+                if (rtlLocale) textAlignment = View.TEXT_ALIGNMENT_VIEW_END
                 setTextSize(TypedValue.COMPLEX_UNIT_PX, b.infoBody.textSize)
                 setTextColor(b.infoBody.textColors)
                 breakStrategy = b.infoBody.breakStrategy
@@ -847,13 +1023,22 @@ class FileAdapter(
         }
 
         /** Field names are gray and values use the normal text color. */
-        private fun renderRows(rows: List<Pair<String, String>>, dividerBefore: Int? = null): CharSequence {
+        private fun renderRows(
+            rows: List<Pair<String, String>>,
+            dividerBefore: Int? = null,
+            unixEdits: Map<FileInfo.UnixField, Long> = emptyMap(),
+            onEdit: (FileInfo.UnixField, Long) -> Unit = { _, _ -> },
+        ): CharSequence {
             val ctx = b.root.context
             val label = ContextCompat.getColor(ctx, R.color.text_secondary)
             val dividerColor = ContextCompat.getColor(ctx, R.color.palette_divider)
             val linkTarget = ctx.getString(R.string.info_link_target)
-            val copyable = setOf(ctx.getString(R.string.info_name), ctx.getString(R.string.info_path), linkTarget,
-                ctx.getString(R.string.info_lat), ctx.getString(R.string.info_lon))
+            val path = ctx.getString(R.string.info_path)
+            val fieldsByLabel = unixEdits.keys.associateBy { ctx.getString(it.label) }
+            val copyable = setOf(
+                ctx.getString(R.string.common_name), path, linkTarget,
+                ctx.getString(R.string.info_lat), ctx.getString(R.string.info_lon),
+            )
             val sb = SpannableStringBuilder()
             rows.forEachIndexed { i, (k, v) ->
                 if (i > 0) sb.append("\n")
@@ -867,6 +1052,10 @@ class FileAdapter(
                     sb.setSpan(SectionDividerSpan(dividerColor), lineStart, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                     sb.append("\n")
                 }
+                val rowStart = sb.length
+                // The replacement span hides the label's strong direction from the bidi algorithm.
+                // Anchor the paragraph before the label so an LTR value cannot move the label left.
+                if (rtlLocale) sb.append('\u200F')
                 val s = sb.length
                 // Keep the value attached to its key; long unbroken values must split on this line.
                 sb.append(k).append("\u00A0\u00A0")
@@ -888,15 +1077,33 @@ class FileAdapter(
                     }
                 }, s, s + k.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 val indent = kotlin.math.ceil(android.text.Layout.getDesiredWidth(sb, s, sb.length, b.infoBody.paint).toDouble()).toInt()
-                sb.append(v)
-                if (k in copyable && v.isNotEmpty() &&
-                    (k != linkTarget || v != ctx.getString(R.string.info_unavailable))) appendCopyIcon(sb, v)
+                val canCopy = k in copyable && v.isNotEmpty() &&
+                    (k != linkTarget || v != ctx.getString(R.string.info_unavailable))
+                val field = fieldsByLabel[k]
+                val icon = if (field != null) R.drawable.ic_edit else if (canCopy) R.drawable.ic_copy else null
+                val action = if (field != null) { { onEdit(field, unixEdits.getValue(field)) } } else { { copyValue(v) } }
+                val description = field?.let { UnixPropertyEditor.title(ctx, it) }
+                val leadingIcon = rtlLocale && icon != null
+                val hexValue = rtlLocale && !canCopy && plainHex.matches(v)
+                val fingerprint = rtlLocale && !canCopy && colonSeparatedHex.matches(v)
+                val isolate = leadingIcon || hexValue || fingerprint
+                if (isolate) sb.append('\u2066')
+                if (leadingIcon && icon != null)
+                    appendRowIcon(sb, v, icon, description, leading = true, action)
+                // Give long hexadecimal runs wrap points while keeping the label on the first line.
+                sb.append(when {
+                    fingerprint -> v.replace(":", ":\u200B")
+                    hexValue && v.length > 8 -> v.chunked(4).joinToString("\u200B")
+                    else -> v
+                })
+                if (isolate) sb.append('\u2069')
+                else if (icon != null) appendRowIcon(sb, v, icon, description, leading = false, action)
                 // Explicit value newlines need indentation on their first line too.
-                var start = s
+                var start = rowStart
                 while (start < sb.length) {
                     val newline = sb.indexOf("\n", start)
                     val end = if (newline < 0) sb.length else newline + 1
-                    sb.setSpan(LeadingMarginSpan.Standard(if (start == s) 0 else indent, indent),
+                    sb.setSpan(LeadingMarginSpan.Standard(if (start == rowStart) 0 else indent, indent),
                         start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                     start = end
                 }
@@ -905,15 +1112,33 @@ class FileAdapter(
         }
 
         /**
-         * Append a "copy" icon after the value: `ImageSpan` draws the icon + `ClickableSpan` catches clicks.
-         * It shares a span and touch target with the final grapheme so it cannot wrap onto a line by itself.
+         * RTL rows place the icon before the value in its LTR isolate. LTR rows
+         * attach it to the final grapheme so it cannot wrap onto a line by itself.
          */
-        private fun appendCopyIcon(sb: SpannableStringBuilder, value: String) {
+        private fun appendRowIcon(
+            sb: SpannableStringBuilder, value: String, iconRes: Int, description: String?, leading: Boolean,
+            action: () -> Unit,
+        ) {
             val ctx = b.root.context
-            val icon = ContextCompat.getDrawable(ctx, R.drawable.ic_copy)?.mutate() ?: return
+            val icon = ContextCompat.getDrawable(ctx, iconRes)?.mutate() ?: return
             val size = (b.infoBody.textSize * 1.15f).toInt()
             icon.setBounds(0, 0, size, size)
             icon.setTint(ContextCompat.getColor(ctx, R.color.primary))
+            val click = object : ClickableSpan() {
+                override fun onClick(widget: View) = action()
+                override fun updateDrawState(ds: TextPaint) {
+                    ds.isUnderlineText = false
+                }
+            }
+            if (leading) {
+                val start = sb.length
+                sb.append("\uFFFC\u00A0")
+                val span = ImageSpan(icon, ImageSpan.ALIGN_BOTTOM)
+                if (Build.VERSION.SDK_INT >= 30 && description != null) span.setContentDescription(description)
+                sb.setSpan(span, start, start + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                sb.setSpan(click, start, start + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                return
+            }
             val valueEnd = sb.length
             val tailStart = if (value.endsWith("\n")) valueEnd else {
                 val boundary = android.icu.text.BreakIterator.getCharacterInstance().apply { setText(value) }
@@ -922,7 +1147,7 @@ class FileAdapter(
             val tail = value.takeLast(valueEnd - tailStart)
             sb.append("  \uFFFC")
             // Keep the final grapheme and icon in one replacement span, including during forced word breaks.
-            sb.setSpan(object : ImageSpan(icon, ImageSpan.ALIGN_BOTTOM) {
+            val span = object : ImageSpan(icon, ImageSpan.ALIGN_BOTTOM) {
                 private fun textWidth(paint: android.graphics.Paint) = paint.measureText(tail) + paint.measureText("  ")
                 override fun getSize(paint: android.graphics.Paint, text: CharSequence, start: Int, end: Int,
                     fm: android.graphics.Paint.FontMetricsInt?): Int =
@@ -932,17 +1157,10 @@ class FileAdapter(
                     canvas.drawText(tail, x, y.toFloat(), paint)
                     super.draw(canvas, text, start, end, x + textWidth(paint), top, y, bottom, paint)
                 }
-            }, tailStart, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            sb.setSpan(
-                object : ClickableSpan() {
-                    override fun onClick(widget: View) = copyValue(value)
-                    // No link underline under the icon; the colour is already pinned by setTint
-                    override fun updateDrawState(ds: TextPaint) {
-                        ds.isUnderlineText = false
-                    }
-                },
-                tailStart, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
-            )
+            }
+            if (Build.VERSION.SDK_INT >= 30 && description != null) span.setContentDescription("$tail, $description")
+            sb.setSpan(span, tailStart, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            sb.setSpan(click, tailStart, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
 
         private fun copyValue(value: String) {
@@ -957,6 +1175,7 @@ class FileAdapter(
     }
 
     inner class VH(private val b: ItemFileBinding) : RecyclerView.ViewHolder(b.root) {
+        private var gitStatsJob: Job? = null
         private var countNode: PaneViewModel.FileNode? = null
         private var countPosition = RecyclerView.NO_POSITION
         private var resticSubtitle: com.twig.app.ResticLocation? = null
@@ -973,9 +1192,16 @@ class FileAdapter(
                 (b.meta.width - b.meta.compoundPaddingLeft - b.meta.compoundPaddingRight).toFloat())
         }
 
-        fun refreshDirectoryCounts() { countNode?.let(::bindDirectoryCounts) }
+        fun refreshDirectoryCounts() {
+            countNode?.let {
+                bindDirectoryCounts(it)
+                bindGitLineStats(it.file)
+            }
+        }
 
-        fun bindDefaultAppIcon(node: PaneViewModel.FileNode) { FileIcons.bind(b.icon, node.file) }
+        fun bindDefaultAppIcon(node: PaneViewModel.FileNode) {
+            if (!node.indexBrowse) FileIcons.bind(b.icon, node.file, useSavedDefault = true)
+        }
         fun bindPlaybackProgress(node: PaneViewModel.FileNode) {
             b.icon.playbackFraction = playbackFraction(b.root.context, node.file)
         }
@@ -983,13 +1209,27 @@ class FileAdapter(
         fun bind(node: PaneViewModel.Node, position: Int = RecyclerView.NO_POSITION) {
             resticSubtitle = null
             b.meta.contentDescription = null
-            countNode = node as? PaneViewModel.FileNode
+            gitStatsJob?.cancel()
+            val previousFile = countNode?.file
+            countNode = (node as? PaneViewModel.FileNode)?.takeUnless { it.reordering }
+            val file = countNode?.file
+            if (file == null || gitStatsSource(file) == null) {
+                b.gitLineStats.visibility = View.GONE
+            } else if (file.scheme != previousFile?.scheme || file.path != previousFile.path ||
+                b.gitLineStats.visibility == View.GONE) {
+                b.gitLineStats.text = "+0 -0"
+                b.gitLineStats.visibility = View.INVISIBLE
+            }
+            b.gitLineStats.setTextSize(TypedValue.COMPLEX_UNIT_SP, metaSp)
+            // MetadataRow may clip the statistics in a narrow pane. Keep their line height reserved.
+            b.metaRow.minimumHeight = if (b.gitLineStats.visibility == View.GONE) 0 else b.gitLineStats.lineHeight
             countPosition = position
             val ctx = b.root.context
             val dpi = ctx.resources.displayMetrics.density
 
             b.root.minimumHeight = (rowH * dpi).toInt()
             size(b.icon, iconDp, dpi)
+            b.name.clearMatches()
             b.name.setTextSize(TypedValue.COMPLEX_UNIT_SP, nameSp)
             // Folder names can be drawn bold so directories read differently from files;
             // every other row explicitly goes back to normal (views are recycled).
@@ -1027,8 +1267,9 @@ class FileAdapter(
             b.check.setOnLongClickListener(null)
             b.check.isLongClickable = false
             b.icon.resetThumbnail()
+            b.icon.keptOpen = (node as? PaneViewModel.FileNode)?.keptOpen == true
             b.icon.symbolicLink = (node as? PaneViewModel.FileNode)?.file?.isSymbolicLink == true
-            b.icon.tag = null // cancel any async icon that hasn't filled in yet
+            b.icon.tag = null // Cancel any pending thumbnail or website icon.
             b.icon.setOnClickListener(null)
             b.icon.setOnTouchListener(null)
             b.icon.isClickable = false
@@ -1085,7 +1326,7 @@ class FileAdapter(
                 is PaneViewModel.SearchNode -> bindSearch(node)
                 is PaneViewModel.InfoNode -> Unit // routes to InfoVH, never reaches here
             }
-            if (node is PaneViewModel.FileNode) {
+            if (node is PaneViewModel.FileNode && !sortingItem) {
                 guardButtonClicks(b.root, b.infoToggle, b.check, b.icon, b.indicator)
                 guardButtonClicks(b.root, b.infoToggle, b.check, receiver = b.icon)
                 guardButtonClicks(b.root, b.infoToggle, b.check, receiver = b.indicator)
@@ -1102,13 +1343,13 @@ class FileAdapter(
             when (node) {
                 is PaneViewModel.FileNode -> {
                     if (node.label != null) return // top-level storage nodes don't take part in multi-select
-                    val isSel = selected.contains(node.key)
+                    val isSel = selected.contains(selectionKey(node))
                     b.root.isActivated = isSel
                     tintCheck(b.check, isSel)
                 }
                 is PaneViewModel.FavoriteNode, is PaneViewModel.SearchNode -> {
                     val kids = directChildren(node)
-                    tintCheck(b.check, kids.isNotEmpty() && kids.all { selected.contains(it.key) })
+                    tintCheck(b.check, kids.isNotEmpty() && kids.all { selected.contains(selectionKey(it)) })
                 }
                 else -> Unit // groups / servers / restic / action rows have no checkbox
             }
@@ -1192,8 +1433,7 @@ class FileAdapter(
             b.icon.setColorFilter(ContextCompat.getColor(ctx, R.color.primary))
             setIndicator(null)
             b.check.visibility = View.GONE
-            b.root.setOnClickListener { onClick(node) }
-            b.root.setOnLongClickListener { onLongClick(node); true }
+            bindItemActions(node)
         }
 
         private fun bindRestic(node: PaneViewModel.ResticNode) {
@@ -1220,7 +1460,7 @@ class FileAdapter(
             val state = node.state
             b.name.text = state.table.name
             setMeta(null)
-            b.icon.setImageResource(R.drawable.ic_sqlite_table)
+            b.icon.setImageResource(if (state.table.isView) R.drawable.ic_sqlite_view else R.drawable.ic_sqlite_table)
             setIndicator(state.expanded)
             b.check.visibility = View.GONE
             b.folderCounts.visibility = View.VISIBLE
@@ -1286,7 +1526,13 @@ class FileAdapter(
         private fun bindSearch(node: PaneViewModel.SearchNode) {
             val ctx = b.root.context
             b.name.text = ctx.getString(R.string.search_result_title, node.matchedFiles + node.matchedDirs)
-            setMeta(node.pattern)
+            setMeta(buildList {
+                add(node.pattern)
+                node.filter.label(ctx, node.sizeInput).takeIf { it.isNotEmpty() }?.let(::add)
+                node.index?.label(ctx, showTime = false)?.takeIf { it.isNotEmpty() }?.let(::add)
+                if (node.truncated) add(ctx.getString(R.string.index_truncated))
+                if (node.failed) add(ctx.getString(R.string.index_search_failed))
+            }.joinToString(" · "))
             b.icon.setImageResource(R.drawable.ic_search)
             setIndicator(true)
             if (node.scanning) b.progress.visibility = View.VISIBLE
@@ -1301,6 +1547,7 @@ class FileAdapter(
         }
 
         fun releaseDirectoryCounts() {
+            gitStatsJob?.cancel()
             DirectoryCounts.release(b.folderCounts)
             DirectoryCounts.release(b.indicator)
         }
@@ -1308,6 +1555,15 @@ class FileAdapter(
         private fun bindDirectoryCounts(node: PaneViewModel.FileNode) {
             val ctx = b.root.context
             val file = node.file
+            if(node.indexBrowse) {
+                releaseDirectoryCounts()
+                node.indexEntry?.totals?.let { totals ->
+                    setCounts(DirectoryCounts.Count(
+                        totals.directories.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                        totals.files.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()))
+                }
+                return
+            }
             val showCounts = node.depth > 0 && Prefs.folderCountsFor(ctx, file.scheme) && DirectoryCounts.supports(file)
             val localDirectory = file.scheme == "file" && file.isDir
             if (DirectoryCounts.supports(file)) {
@@ -1332,15 +1588,50 @@ class FileAdapter(
             } else releaseDirectoryCounts()
         }
 
+        private fun gitStatsSource(file: XFile): GitFileSystem? {
+            if (!file.scheme.startsWith("git")) return null
+            val git = runCatching { FsRegistry.of(file) as? GitFileSystem }.getOrNull()
+            return git?.takeIf { it.hasLineStats(file.path) }
+        }
+
+        private fun bindGitLineStats(file: XFile) {
+            if (!directoryCountsActive || this !in attachedCountRows) return
+            val git = gitStatsSource(file) ?: return
+            gitStatsJob?.cancel()
+            gitStatsJob = propertiesScope?.launch {
+                val totals = withContext(gitStatsDispatcher) {
+                    val context = currentCoroutineContext()
+                    runCatching { git.lineStats(file.path, context::ensureActive) }.getOrNull()
+                }
+                if (totals == null) {
+                    b.gitLineStats.visibility = View.INVISIBLE
+                    return@launch
+                }
+                val added = "+${totals.added}"
+                val removed = "-${totals.removed}"
+                val ctx = b.root.context
+                b.gitLineStats.text = SpannableStringBuilder("$added $removed").apply {
+                    setSpan(ForegroundColorSpan(ContextCompat.getColor(ctx, R.color.git_lines_added)),
+                        0, added.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    setSpan(ForegroundColorSpan(ContextCompat.getColor(ctx, R.color.git_lines_removed)),
+                        added.length + 1, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                b.gitLineStats.visibility = View.VISIBLE
+                b.metaRow.visibility = View.VISIBLE
+            }
+        }
+
         private fun bindFile(node: PaneViewModel.FileNode) {
+            val compact = (if (node.gridMode >= 0) node.gridMode else gridMode) == 3
             val ctx = b.root.context
             val file = node.file
             b.infoToggle.setOnClickListener { onInfo(node) }
             b.infoToggle.setOnLongClickListener { onInfoLongClick(node); true }
 
-            b.name.text = node.label ?: file.name
+            b.infoToggle.visibility = View.VISIBLE
+            b.name.bindName(rowName(ctx, node), node.searchTerms)
             if (file.scheme == com.twig.app.AppsFileSystem.SCHEME) bindApp(file)
-            if (file.isSymbolicLink) LinkTargets.bind(b.sub, file)
+            if (file.isSymbolicLink && !node.indexBrowse) LinkTargets.bind(b.sub, file)
             file.unixMode?.takeIf { node.depth > 0 && Prefs.unixPermissions(ctx) }?.let { mode ->
                 val octal = Prefs.unixPermissionsOctal(ctx)
                 b.permissions.text = if (octal) UnixPermissions.octal(mode) else UnixPermissions.symbolic(mode)
@@ -1354,7 +1645,16 @@ class FileAdapter(
                 if (Prefs.folderCountsFor(ctx, file.scheme)) b.folderCounts.visibility = View.INVISIBLE
             }
             setMeta(
-                node.usage?.let { usageMeta(file, it.bytes) } ?: node.capacity ?: when {
+                node.indexEntry?.let { row ->
+                    val text=SpannableStringBuilder()
+                    row.totals?.let { text.append(Format.size(it.knownBytes)) }
+                    val time=row.indexedMs
+                    val date=if(time!=null) SpannableStringBuilder(Format.time(time,ctx)).apply {
+                        setSpan(ForegroundColorSpan(ContextCompat.getColor(ctx,R.color.primary)),0,length,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    } else dateMeta(file)
+                    if(date!=null) { if(text.isNotEmpty()) text.append("  "); text.append(date) }
+                    if(row.totals==null) fileMeta(file) else text
+                } ?: node.usage?.let { usageMeta(file, it.bytes) } ?: node.capacity ?: when {
                     file.isDir -> dateMeta(file)
                     else -> fileMeta(file)
                 },
@@ -1369,7 +1669,7 @@ class FileAdapter(
             }
             // A source that cannot report a size in its listing (media server photos) is asked
             // for this row's, in the background; the answer rewrites this row's meta line only.
-            if (node.capacity == null && node.usage == null) {
+            if (!node.indexBrowse && node.capacity == null && node.usage == null) {
                 SizeProbes.request(b.meta, file) { bytes -> setMeta(fileMeta(file, bytes)) }
             }
             // ★★ Do **not touch `imageTintList` here** (bitten on 2026-08-19):
@@ -1384,10 +1684,23 @@ class FileAdapter(
             // (the thumbnail route stretches the icon cell to thumbDp and even taller for posters);
             // here we only handle what this row itself should look like.
             val dpi = ctx.resources.displayMetrics.density
+            val sharedSourceIcon = if (node.indexBrowse) null else FileIcons.sharedSourceIconRes(file)
             when {
                 // Labeled roots distinguish internal storage, / and removable media.
                 // A picker locked to a server still uses that server's source icon.
-                node.label != null -> b.icon.setImageResource(
+                node.sourceIcon != null -> b.icon.setImageResource(node.sourceIcon)
+                node.indexBrowse -> {
+                    b.icon.setImageResource(if (file.isDir)
+                        FileIcons.directoryIconRes(file) ?: R.drawable.ic_folder else FileIcons.baseIconRes(file))
+                    if (thumbs && Thumbs.isHtml(file)) {
+                        Thumbs.bind(b.icon, file, indexed = true)
+                    } else if (thumbs && Thumbs.canThumbIndexed(file)) {
+                        if (!compact) iconVMargin(b.icon, dpi.toInt())
+                        val previewSize = if (compact) 0 else (thumbDp * dpi).toInt()
+                        Thumbs.bind(b.icon, file, previewSize, fixedSize = compact, indexed = true)
+                    }
+                }
+                node.label != null && !node.indexBrowse -> b.icon.setImageResource(
                     when {
                         // Synthetic share root: the fan fills while the server is up.
                         file.scheme == ShareDialogs.ROOT_SCHEME ->
@@ -1400,6 +1713,7 @@ class FileAdapter(
                 )
                 file.scheme.startsWith("git") && file.path == "/" ->
                     b.icon.setImageResource(R.drawable.ic_git)
+                sharedSourceIcon != null -> b.icon.setImageResource(sharedSourceIcon)
                 file.isDir -> {
                     // Directories on media servers are all virtual (albums / artists / libraries…), give them a distinguishable icon
                     val mediaIcon = FileIcons.mediaDirIcon(file)
@@ -1422,26 +1736,38 @@ class FileAdapter(
                         // ★ Vertical margins must match the file branch: skip them and adjacent covers touch directly.
                         // Series / collections / playlists / media libraries **are all directories** going through this
                         // branch — movies are files, taking the branch below, hence the symptom "only the movie library has spacing".
-                        iconVMargin(b.icon, dpi.toInt())
-                        Thumbs.bind(b.icon, file, (thumbDp * dpi).toInt())
+                        if (!compact) iconVMargin(b.icon, dpi.toInt())
+                        Thumbs.bind(b.icon, file, if (compact) 0 else (thumbDp * dpi).toInt(), fixedSize = compact)
                     }
                 }
                 else -> {
-                    FileIcons.bind(b.icon, file, onTyped(this, file))
+                    val hasThumbnail = thumbs && Thumbs.canThumb(file)
+                    FileIcons.bind(b.icon, file, onTyped(this, file), useSavedDefault = true)
                     // Tree-style thumbnail (rows not handled by grid): the icon slot becomes a larger thumbnail;
                     // add minimum top/bottom margin so that thumbnails on adjacent rows don't touch when filenames are short
-                    if (thumbs && Thumbs.canThumb(file)) {
-                        size(b.icon, thumbDp, dpi)
-                        iconVMargin(b.icon, dpi.toInt())
+                    if (thumbs && Thumbs.isHtml(file)) {
+                        Thumbs.bind(b.icon, file)
+                    } else if (hasThumbnail) {
+                        if (!compact) {
+                            size(b.icon, thumbDp, dpi)
+                            iconVMargin(b.icon, dpi.toInt())
+                        }
                         // ★ Movies are **files** (Jellyfin's Movie entries have IsFolder=false), and their posters
                         // go through this branch instead of the directory branch above — without giving growPx,
                         // `maxH = maxOf(box.height, w)` crops 2:3 posters back to squares.
                         // Video / image thumbnails don't get this; the existing "crop if too tall" behaviour stands.
-                        val poster = if (Thumbs.hasCover(file)) (thumbDp * dpi).toInt() else 0
-                        Thumbs.bind(b.icon, file, poster)
+                        val grow = if (!compact && Thumbs.hasCover(file)) (thumbDp * dpi).toInt() else 0
+                        Thumbs.bind(b.icon, file, grow, fixedSize = compact)
                     }
                 }
             }
+            if (node.reordering) {
+                b.infoToggle.visibility = View.INVISIBLE
+                b.check.visibility = View.GONE
+                bindItemActions(node)
+                return
+            }
+
             bindPlaybackProgress(node)
             setIndicator(if (node.expandable) node.expanded else null)
             if (node.loading) {
@@ -1450,6 +1776,7 @@ class FileAdapter(
             }
 
             bindDirectoryCounts(node)
+            bindGitLineStats(file)
 
             // Top-level storage nodes don't take part in multi-select; ordinary entries show a grey checkbox
             if (node.label == null) {
@@ -1461,7 +1788,7 @@ class FileAdapter(
                 b.check.visibility = View.GONE
             }
 
-            b.icon.setOnClickListener { onClick(node) }
+            b.icon.setOnClickListener { (onIconClick ?: onClick)(node) }
             b.icon.setOnLongClickListener { onLongClick(node); true }
             if (node.expandable) b.indicator.setOnClickListener { onClick(node) }
             b.root.setOnClickListener { clickFileRow(node, ctx) }
@@ -1473,6 +1800,7 @@ class FileAdapter(
             setMeta(null)
             b.icon.setImageResource(
                 when (node.id) {
+                    "index" -> R.drawable.ic_file_index
                     "websites" -> R.drawable.ic_website
                     "fav" -> R.drawable.ic_star
                     "cmp" -> R.drawable.ic_compare_fav
@@ -1493,9 +1821,11 @@ class FileAdapter(
             setIndicator(node.expanded)
             b.check.visibility = View.GONE
             b.root.setOnClickListener { onClick(node) }
-            b.root.setOnLongClickListener {
-                if (node.id == "websites" || node.id == "fav") { onLongClick(node); true } else false
-            }
+            b.root.setOnLongClickListener(if (node.sortable) View.OnLongClickListener {
+                onLongClick(node)
+                true
+            } else null)
+            b.root.isLongClickable = node.sortable
         }
 
         private fun bindServer(node: PaneViewModel.ServerNode) {
@@ -1519,8 +1849,7 @@ class FileAdapter(
             setIndicator(node.expanded)
             if (node.connecting) { b.progress.visibility = View.VISIBLE; setIndicator(null) }
             b.check.visibility = View.GONE
-            b.root.setOnClickListener { onClick(node) }
-            b.root.setOnLongClickListener { onLongClick(node); true }
+            bindItemActions(node)
         }
 
         private fun bindWebsite(node: PaneViewModel.WebsiteNode) {
@@ -1547,8 +1876,8 @@ class FileAdapter(
         /**
          * Three-segment row for app entries: the main title keeps only the app name (the version number and
          * .apk/.xapk suffix in the file name are for when you copy it out; squeezing them after the name in the
-         * list is harder to read); the version number is moved to the right end of the main title, and the package
-         * name goes to the subtitle on the next line. Category directories ("installed" / "system") have no package
+         * list is harder to read); the version stays at the right end of the title, capped at a third
+         * of the available width with end ellipsis. The package name goes on the next line. Category directories ("installed" / "system") have no package
          * name, so they are unaffected.
          */
         private fun bindApp(file: XFile) {
@@ -1588,7 +1917,8 @@ class FileAdapter(
             if (file.scheme == "trash") return dateMeta(file)
             // When size is unknown (media servers don't give byte counts for photos) don't show the whole segment, don't write "0 B"
             val known = if (bytes > 0) file.copy(size = bytes) else file
-            val size = Format.sizeOrNull(known)?.takeIf { known.size > 0 || known.lastModified > 0 }
+            val size = known.takeIf { it.size > 0 || it.size == 0L && it.lastModified > 0 }
+                ?.let(Format::sizeOrNull)
             val time = dateMeta(file)
             if (size == null) return time
             val sb = SpannableStringBuilder(size)
@@ -1646,7 +1976,7 @@ class FileAdapter(
                 b.meta.text = text
             }
             b.metaRow.visibility = if (b.meta.visibility == View.VISIBLE || b.folderCounts.visibility == View.VISIBLE ||
-                b.permissions.visibility == View.VISIBLE)
+                b.permissions.visibility == View.VISIBLE || b.gitLineStats.visibility != View.GONE)
                 View.VISIBLE else View.GONE
         }
 
@@ -1680,6 +2010,10 @@ class FileAdapter(
     }
 
     companion object {
+        @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+        private val gitStatsDispatcher = Dispatchers.IO.limitedParallelism(1)
+        private val plainHex = Regex("[0-9A-Fa-f]{8,}")
+        private val colonSeparatedHex = Regex("[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){7,}")
         /** Row icon edge length (dp), scales with the row-height tier; the action-column icons also use this so both sides match. */
         fun rowIconDp(density: Int): Int = intArrayOf(22, 26, 30)[density]
 
@@ -1689,17 +2023,15 @@ class FileAdapter(
         private const val TYPE_SQLITE_DATA = 3
         private const val TYPE_SQLITE_INFO = 4
 
-        private const val IDLE_CHECK_ALPHA = 0.45f
+        private const val IDLE_CHECK_ALPHA = 0.6f
 
         /** Partial-refresh marker: only the selection state has changed, the rest of the row (especially icon / thumbnail) doesn't need rebinding. */
         private val PAYLOAD_SELECTION = Any()
         private val PAYLOAD_APP_ICON = Any()
         private val PAYLOAD_PLAYBACK_PROGRESS = Any()
 
-        private val DIFF = object : DiffUtil.ItemCallback<PaneViewModel.Node>() {
-            override fun areItemsTheSame(a: PaneViewModel.Node, b: PaneViewModel.Node) = a.key == b.key
-            override fun areContentsTheSame(a: PaneViewModel.Node, b: PaneViewModel.Node) = a == b
-        }
+        private val listExecutor = java.util.concurrent.Executors.newFixedThreadPool(2)
+        private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
     }
 }
 

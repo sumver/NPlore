@@ -36,7 +36,7 @@ class ImageGestureTest {
         image.layout(0, 0, 400, 400)
         image.setImage(Bitmap.createBitmap(800, 800, Bitmap.Config.ARGB_8888))
         image.onLongPress = { menus++ }
-        image.onPage = { pages++ }
+        image.onPage = { _, _ -> pages++ }
     }
 
     private fun idle(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
@@ -168,10 +168,13 @@ class ImageGestureTest {
         assertEquals(0, menus)
     }
 
-    @Test fun `a horizontal drag on a fitted picture follows the finger and turns the page`() {
+    private fun previewPage(): ZoomableImageView.PagePreview =
+        image.bitmapPage(Bitmap.createBitmap(80, 80, Bitmap.Config.ARGB_8888), 1f, 0)
+
+    @Test fun `a horizontal drag on a fitted picture turns the page`() {
+        image.pagePreview = { previewPage() }
         touch(MotionEvent.ACTION_DOWN, 300f to 200f)
         touch(MotionEvent.ACTION_MOVE, 220f to 200f)
-        assertTrue("the picture must follow the drag", image.translationX < -20f)
         touch(MotionEvent.ACTION_MOVE, 140f to 200f)
         touch(MotionEvent.ACTION_UP, 120f to 200f)
         idle(600)
@@ -180,43 +183,40 @@ class ImageGestureTest {
 
     @Test fun `dragging left previews the next picture and right the previous one`() {
         val asked = mutableListOf<Int>()
-        image.onPagePeek = { dir ->
+        image.pagePreview = { dir ->
             asked += dir
-            ZoomableImageView.PagePeek(Bitmap.createBitmap(80, 80, Bitmap.Config.ARGB_8888), 0)
+            previewPage()
         }
         touch(MotionEvent.ACTION_DOWN, 300f to 200f)
         touch(MotionEvent.ACTION_MOVE, 240f to 200f)
         assertEquals(listOf(1), asked)
         touch(MotionEvent.ACTION_UP, 240f to 200f)
+        idle(400)
         touch(MotionEvent.ACTION_DOWN, 100f to 200f)
         touch(MotionEvent.ACTION_MOVE, 160f to 200f)
         assertEquals(listOf(1, -1), asked)
         touch(MotionEvent.ACTION_UP, 160f to 200f)
+        idle(400)
     }
 
-    @Test fun `a committed drag keeps the preview until the next picture takes over`() {
+    @Test fun `a committed drag asks for the next page after the slide animation`() {
         val asked = mutableListOf<Int>()
-        val peekView = PagePeekView(image.context)
-        image.pagePeekView = peekView
-        image.onPagePeek = { dir ->
+        image.pagePreview = { dir ->
             asked += dir
-            ZoomableImageView.PagePeek(Bitmap.createBitmap(80, 80, Bitmap.Config.ARGB_8888), 0)
+            previewPage()
         }
         touch(MotionEvent.ACTION_DOWN, 300f to 200f)
         touch(MotionEvent.ACTION_MOVE, 150f to 200f)
         touch(MotionEvent.ACTION_UP, 150f to 200f)
-        assertEquals(listOf(1), asked)
-        assertEquals(View.VISIBLE, peekView.visibility)
-        // The page request waits for the preview to slide into place, so nothing swaps early.
+        assertTrue("dragging left must preview the next page", asked.isNotEmpty() && asked.all { it == 1 })
+        // The page request waits for the slide animation to finish, so nothing swaps early.
         assertEquals(0, pages)
         idle(400)
         assertEquals(1, pages)
-        image.animatePageIn(1)
-        assertEquals(View.GONE, peekView.visibility)
-        assertEquals(0f, image.translationX, .5f)
     }
 
     @Test fun `a short horizontal drag springs back without turning the page`() {
+        image.pagePreview = { previewPage() }
         touch(MotionEvent.ACTION_DOWN, 300f to 200f)
         touch(MotionEvent.ACTION_MOVE, 280f to 200f)
         touch(MotionEvent.ACTION_UP, 270f to 200f)

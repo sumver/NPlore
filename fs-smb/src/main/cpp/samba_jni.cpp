@@ -1,8 +1,9 @@
 #include <jni.h>
 #include <android/log.h>
-#include <cstring>
-#include <cstdlib>
-#include <string>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 extern "C" {
 #include "libsmb2/include/smb2/smb2.h"
@@ -13,6 +14,8 @@ extern "C" {
 }
 
 #include <fcntl.h>
+#include "smb_credentials.h"
+#include "smb_copy.h"
 
 #define TAG "TwigSmbJNI"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
@@ -25,6 +28,23 @@ static const char* jstr(JNIEnv* env, jstring s) {
 }
 static void reljstr(JNIEnv* env, jstring s, const char* c) {
     if (s && c) env->ReleaseStringUTFChars(s, c);
+}
+
+static bool setListEntry(JNIEnv* env, jobjectArray list, jsize index,
+                         const char* name, const char* suffix) {
+    size_t nameLength = strlen(name);
+    size_t suffixBytes = strlen(suffix) + 1;
+    if (nameLength > SIZE_MAX - suffixBytes) return false;
+    auto* entry = static_cast<char*>(malloc(nameLength + suffixBytes));
+    if (!entry) return false;
+    memcpy(entry, name, nameLength);
+    memcpy(entry + nameLength, suffix, suffixBytes);
+    jstring javaEntry = env->NewStringUTF(entry);
+    free(entry);
+    if (!javaEntry) return false;
+    env->SetObjectArrayElement(list, index, javaEntry);
+    env->DeleteLocalRef(javaEntry);
+    return !env->ExceptionCheck();
 }
 
 // ── connection lifecycle ──────────────────────────────────────────────────────
@@ -50,9 +70,7 @@ Java_com_twig_fs_smb_NativeSmbClient_nativeConnect(
         return 0;
     }
 
-    if (user)   smb2_set_user(ctx, user);
-    if (pass)   smb2_set_password(ctx, pass);
-    if (domain) smb2_set_domain(ctx, domain);
+    twig_smb_set_credentials(ctx, user, pass, domain);
     smb2_set_security_mode(ctx, SMB2_NEGOTIATE_SIGNING_ENABLED);
 
     int ret = smb2_connect_share(ctx, host, share, nullptr);
@@ -121,27 +139,19 @@ Java_com_twig_fs_smb_NativeSmbClient_nativeListDirectory(
     smb2_rewinddir(ctx, dir);
 
     jclass strClass = env->FindClass("java/lang/String");
-    jobjectArray result = env->NewObjectArray(count, strClass, nullptr);
+    jobjectArray result = strClass ? env->NewObjectArray(count, strClass, nullptr) : nullptr;
 
     int idx = 0;
-    char numbuf[64];
-    while ((ent = smb2_readdir(ctx, dir)) != nullptr) {
+    while (result && (ent = smb2_readdir(ctx, dir)) != nullptr) {
         if (strcmp(ent->name, ".") == 0 || strcmp(ent->name, "..") == 0) continue;
         bool isDir = (ent->st.smb2_type == SMB2_TYPE_DIRECTORY);
 
-        std::string s(ent->name);
-        s += '\t';
-        s += (isDir ? '1' : '0');
-        s += '\t';
-        snprintf(numbuf, sizeof(numbuf), "%llu", (unsigned long long) ent->st.smb2_size);
-        s += numbuf;
-        s += '\t';
-        snprintf(numbuf, sizeof(numbuf), "%llu", (unsigned long long) ent->st.smb2_mtime);
-        s += numbuf;
-
-        jstring jEntry = env->NewStringUTF(s.c_str());
-        env->SetObjectArrayElement(result, idx++, jEntry);
-        env->DeleteLocalRef(jEntry);
+        // Three tabs, a directory flag and two decimal uint64_t fields.
+        char suffix[64];
+        snprintf(suffix, sizeof(suffix), "\t%c\t%llu\t%llu", isDir ? '1' : '0',
+                 (unsigned long long) ent->st.smb2_size,
+                 (unsigned long long) ent->st.smb2_mtime);
+        if (!setListEntry(env, result, idx++, ent->name, suffix)) result = nullptr;
     }
 
     smb2_closedir(ctx, dir);
@@ -303,6 +313,57 @@ Java_com_twig_fs_smb_NativeSmbClient_nativeRename(
     return ret;
 }
 
+extern "C"
+JNIEXPORT jint JNICALL
+Java_com_twig_fs_smb_NativeSmbClient_nativeMove(
+        JNIEnv* env, jobject, jlong handle, jstring jFrom, jstring jTo) {
+    const char* from = jstr(env, jFrom);
+    const char* to = env->ExceptionCheck() ? nullptr : jstr(env, jTo);
+    int result = from && to ? twig_smb_move(reinterpret_cast<smb2_context*>(handle), from, to) : -1;
+    reljstr(env, jFrom, from);
+    reljstr(env, jTo, to);
+    return result;
+}
+
+extern "C"
+JNIEXPORT jlong JNICALL
+Java_com_twig_fs_smb_NativeSmbClient_nativeOpenCopyTarget(
+        JNIEnv* env, jobject, jlong handle, jstring jPath, jboolean create) {
+    const char* path = jstr(env, jPath);
+    auto* ctx = reinterpret_cast<smb2_context*>(handle);
+    auto* target = path ? smb2_open(ctx, path, O_WRONLY | (create ? O_CREAT : 0)) : nullptr;
+    reljstr(env, jPath, path);
+    return reinterpret_cast<jlong>(target);
+}
+
+extern "C"
+JNIEXPORT jint JNICALL
+Java_com_twig_fs_smb_NativeSmbClient_nativeResumeKey(
+        JNIEnv* env, jobject, jlong handle, jlong source, jbyteArray key) {
+    uint8_t bytes[24];
+    int result = twig_smb_resume_key(reinterpret_cast<smb2_context*>(handle),
+                                     reinterpret_cast<smb2fh*>(source), bytes);
+    if (!result) env->SetByteArrayRegion(key, 0, sizeof(bytes), reinterpret_cast<const jbyte*>(bytes));
+    return result;
+}
+
+extern "C"
+JNIEXPORT jint JNICALL
+Java_com_twig_fs_smb_NativeSmbClient_nativeMaxCopyBytes(JNIEnv*, jobject) {
+    return TWIG_SMB_MAX_COPY_BYTES;
+}
+
+extern "C"
+JNIEXPORT jint JNICALL
+Java_com_twig_fs_smb_NativeSmbClient_nativeCopyRange(
+        JNIEnv* env, jobject, jlong handle, jlong target, jbyteArray key, jlong offset, jint length) {
+    uint8_t bytes[24];
+    env->GetByteArrayRegion(key, 0, sizeof(bytes), reinterpret_cast<jbyte*>(bytes));
+    if (env->ExceptionCheck()) return -1;
+    return twig_smb_copy_range(reinterpret_cast<smb2_context*>(handle),
+                               reinterpret_cast<smb2fh*>(target), bytes, offset, length);
+}
+
 // ── share enumeration (srvsvc NetrShareEnum) ─────────────────────────────────
 // Only works on a context connected to IPC$ (see NativeSmbClient.listShares).
 // Each entry encoded as "name\ttype"; the type bits are interpreted in Kotlin.
@@ -337,19 +398,14 @@ Java_com_twig_fs_smb_NativeSmbClient_nativeListShares(
     }
 
     jclass strClass = env->FindClass("java/lang/String");
-    jobjectArray result = env->NewObjectArray((jsize) count, strClass, nullptr);
+    jobjectArray result = strClass ? env->NewObjectArray((jsize) count, strClass, nullptr) : nullptr;
 
-    for (uint32_t i = 0; i < count; i++) {
+    for (uint32_t i = 0; result && i < count; i++) {
         struct srvsvc_SHARE_INFO_1* si = &ctr->Buffer->share_info_1[i];
-        std::string s(si->netname.utf8 ? si->netname.utf8 : "");
-        s += '\t';
-        char numbuf[32];
-        snprintf(numbuf, sizeof(numbuf), "%u", (unsigned) si->type);
-        s += numbuf;
-
-        jstring jEntry = env->NewStringUTF(s.c_str());
-        env->SetObjectArrayElement(result, (jsize) i, jEntry);
-        env->DeleteLocalRef(jEntry);
+        char suffix[32];
+        snprintf(suffix, sizeof(suffix), "\t%u", (unsigned) si->type);
+        if (!setListEntry(env, result, (jsize) i, si->netname.utf8 ? si->netname.utf8 : "", suffix))
+            result = nullptr;
     }
 
     smb2_free_data(ctx, rep);

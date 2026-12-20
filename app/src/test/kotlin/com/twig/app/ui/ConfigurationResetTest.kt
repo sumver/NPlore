@@ -28,7 +28,7 @@ class ConfigurationResetTest {
         Prefs.setRootItemOrder(app, 0, RootItems.all.reversed().map { it.id })
         Prefs.setRootItemVisible(app, 0, "private", false)
         Prefs.setRootItemVisible(app, 1, "root", false)
-        Prefs.setStripItems(app, StripItems.all.reversed().map { it.id }, setOf("info", "exit"))
+        Prefs.setStripItems(app, StripItems.all.reversed().map { it.id }, setOf("info", "exit"), setOf("info"))
         val host = Robolectric.buildActivity(AppCompatActivity::class.java)
         host.get().setTheme(R.style.Theme_Twig)
         host.setup()
@@ -50,7 +50,8 @@ class ConfigurationResetTest {
                     list.measure(View.MeasureSpec.makeMeasureSpec(900, View.MeasureSpec.EXACTLY),
                         View.MeasureSpec.makeMeasureSpec(1400, View.MeasureSpec.EXACTLY))
                     list.layout(0, 0, 900, 1400)
-                    assertEquals(if (roots) "fav" else "up", list.findViewHolderForAdapterPosition(0)!!.itemView.tag)
+                    assertEquals(if (roots) "fav" else StripItems.all.first().id,
+                        list.findViewHolderForAdapterPosition(0)!!.itemView.tag)
                 }
                 val canceled = show()
                 reset(canceled)
@@ -62,6 +63,7 @@ class ConfigurationResetTest {
                 } else {
                     assertEquals(StripItems.all.reversed(), Prefs.stripItemOrder(app))
                 }
+                assertEquals(setOf("info"), Prefs.toolbarItems(app))
                 val confirmed = show()
                 reset(confirmed)
                 confirmed.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
@@ -77,6 +79,7 @@ class ConfigurationResetTest {
                     Prefs.setRootItemVisible(app, 0, "private", false)
                 } else {
                     assertEquals(StripItems.all, Prefs.stripItemOrder(app))
+                    assertEquals(setOf("terminal", "swap", "music", "menu"), Prefs.toolbarItems(app))
                     StripItems.all.forEach { assertEquals(it.visibleByDefault, Prefs.stripItemVisible(app, it.id)) }
                 }
             }

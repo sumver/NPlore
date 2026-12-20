@@ -26,7 +26,7 @@ object DeleteUi {
             setTint(ContextCompat.getColor(context, R.color.menu_icon_danger))
         }
         return AlertDialog.Builder(context)
-            .setTitle(R.string.strip_delete)
+            .setTitle(R.string.action_delete)
             .setIcon(icon)
             .setMessage(if (names.size == 1) names.single() else context.getString(R.string.title_selected_count, names.size))
             .setNegativeButton(R.string.dialog_cancel, null)
@@ -34,17 +34,20 @@ object DeleteUi {
 
     fun confirm(
         context: Context, owner: LifecycleOwner, files: List<XFile>,
-        onDismiss: (() -> Unit)? = null, skipTrashConfirmation: Boolean = false, onFinished: (Boolean) -> Unit,
-    ) = confirm(context, owner.lifecycleScope, files, onDismiss, skipTrashConfirmation, onFinished)
+        onDismiss: (() -> Unit)? = null, skipTrashConfirmation: Boolean = false,
+        onDeleted: (List<XFile>) -> Unit = {}, onFinished: (Boolean) -> Unit,
+    ) = confirm(context, owner.lifecycleScope, files, onDismiss, skipTrashConfirmation, onDeleted, onFinished)
 
     fun confirm(
         context: Context, scope: CoroutineScope, files: List<XFile>,
-        onDismiss: (() -> Unit)? = null, skipTrashConfirmation: Boolean = false, onFinished: (Boolean) -> Unit,
+        onDismiss: (() -> Unit)? = null, skipTrashConfirmation: Boolean = false,
+        onDeleted: (List<XFile>) -> Unit = {}, onFinished: (Boolean) -> Unit,
     ) {
         val app = context.applicationContext
         scope.launch {
             val store = TrashStore(app)
-            val planned = withContext(Dispatchers.IO) { runCatching { store.plan(files) } }
+            val enabled = Prefs.trashEnabled(app)
+            val planned = withContext(Dispatchers.IO) { runCatching { store.plan(files, checkRecycle = enabled) } }
             val plan = planned.getOrElse {
                 Toast.makeText(context, it.message?.takeIf { message -> message.isNotBlank() } ?: context.getString(R.string.err_failed), Toast.LENGTH_LONG).show()
                 return@launch
@@ -52,9 +55,8 @@ object DeleteUi {
             if (plan.isEmpty()) return@launch
             if (context is LifecycleOwner && !context.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED))
                 return@launch
-            val enabled = Prefs.trashEnabled(app)
             if (skipTrashConfirmation && enabled && plan.all { it.volume != null }) {
-                runConfirmed(context, scope, Transfers.Work.Delete(plan, true), onFinished)
+                runConfirmed(context, scope, Transfers.Work.Delete(plan, true), onDeleted, onFinished)
                 return@launch
             }
             val useTrash = if (enabled && plan.any { it.volume != null }) CheckBox(context).apply {
@@ -75,22 +77,23 @@ object DeleteUi {
             confirmation(context, plan.map { it.file.name })
                 .setView(content)
                 .setOnDismissListener { onDismiss?.invoke() }
-                .setPositiveButton(R.string.strip_delete) { _, _ ->
+                .setPositiveButton(R.string.action_delete) { _, _ ->
                     val recycle = useTrash?.isChecked == true
-                    runConfirmed(context, scope, Transfers.Work.Delete(plan, recycle), onFinished)
+                    runConfirmed(context, scope, Transfers.Work.Delete(plan, recycle), onDeleted, onFinished)
                 }.show()
         }
     }
 
     /** Start only after a deletion or purge confirmation; execution owns no screen references. */
     internal fun runConfirmed(
-        context: Context, scope: CoroutineScope, work: Transfers.Work, onFinished: (Boolean) -> Unit,
+        context: Context, scope: CoroutineScope, work: Transfers.Work,
+        onDeleted: (List<XFile>) -> Unit = {}, onFinished: (Boolean) -> Unit,
     ) {
         require(work is Transfers.Work.Delete || work is Transfers.Work.Purge)
         if (work.items.isEmpty()) return
         val app = context.applicationContext
         val session = Transfers.Session(
-            work, R.string.strip_delete,
+            work, R.string.action_delete,
             context.getString(R.string.title_selected_count, work.items.size), R.drawable.ic_delete,
             CopyEngine.Plan(0, work.items.count { !it.isDir }, work.items.count { it.isDir }),
         )
@@ -120,6 +123,7 @@ object DeleteUi {
             try {
                 session.completion.await()
                 // Refresh even after cancellation or a partial batch failure.
+                if (session.deletedFiles.isNotEmpty()) onDeleted(session.deletedFiles)
                 onFinished(session.finished?.isSuccess == true && !session.cancelled.get())
             } finally { box.detach() }
         }

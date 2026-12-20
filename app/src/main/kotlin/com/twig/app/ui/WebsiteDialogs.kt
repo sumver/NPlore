@@ -33,6 +33,30 @@ object WebsiteDialogs {
 
     fun defaults(ctx: Context) = editForm(ctx, defaults = true)
 
+    fun openAddress(ctx: Context, initialAddress: String = "", onOpen: (String) -> Unit) {
+        val input = EditText(ctx).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            setSingleLine()
+            setText(initialAddress)
+            selectAll()
+        }
+        val dialog = AlertDialog.Builder(ctx)
+            .setTitle(R.string.website_open_url).setView(input)
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .setPositiveButton(R.string.dialog_ok, null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val address = WebsiteStore.normalizeUrl(input.text.toString())
+                if (address == null) input.error = ctx.getString(R.string.website_invalid_url)
+                else {
+                    onOpen(address)
+                    dialog.dismiss()
+                }
+            }
+        }
+        dialog.show()
+    }
+
     private fun editForm(ctx: Context, site: Website? = null, defaults: Boolean = false,
         initial: Website = site ?: if (defaults) WebsiteStore.defaults(ctx) else WebsiteStore.newSite(ctx),
         onDefaultsSaved: (() -> Unit)? = null) {
@@ -106,8 +130,8 @@ object WebsiteDialogs {
             setText(site?.basicAuthUsername.orEmpty())
         }
         val authPassword = EditText(ctx).apply {
-            tag = R.string.website_basic_auth_password
-            hint = ctx.getString(R.string.website_basic_auth_password)
+            tag = R.string.common_password
+            hint = ctx.getString(R.string.common_password)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             transformationMethod = android.text.method.PasswordTransformationMethod.getInstance()
             if (android.os.Build.VERSION.SDK_INT >= 26) importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO

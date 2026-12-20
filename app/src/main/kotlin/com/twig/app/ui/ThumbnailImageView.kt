@@ -20,9 +20,18 @@ class ThumbnailImageView @JvmOverloads constructor(
     private val imageBounds = RectF()
     private val barHeight = resources.getDimension(R.dimen.highlight_stroke_width)
     private val progressColor = ContextCompat.getColor(context, R.color.accent)
-    private var thumbnailReady = false
+    internal var thumbnailReady = false
+        private set
 
     private val linkArrow by lazy { ContextCompat.getDrawable(context, R.drawable.ic_symbolic_link)!! }
+    private val branchPin by lazy { ContextCompat.getDrawable(context, R.drawable.ic_kept_open)!! }
+    var keptOpen = false
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
     var symbolicLink = false
         set(value) {
             if (field == value) return
@@ -39,6 +48,7 @@ class ThumbnailImageView @JvmOverloads constructor(
         }
 
     fun resetThumbnail() {
+        setTag(R.id.file_icon_request, null)
         thumbnailReady = false
         playbackFraction = 0f
         invalidate()
@@ -52,7 +62,7 @@ class ThumbnailImageView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        if (!symbolicLink && (!thumbnailReady || playbackFraction <= 0f)) return
+        if (!keptOpen && !symbolicLink && (!thumbnailReady || playbackFraction <= 0f)) return
         val image = drawable ?: return
         imageBounds.set(image.bounds)
         imageMatrix.mapRect(imageBounds)
@@ -60,6 +70,14 @@ class ThumbnailImageView @JvmOverloads constructor(
         if (!imageBounds.intersect(paddingLeft.toFloat(), paddingTop.toFloat(),
                 (width - paddingRight).toFloat(), (height - paddingBottom).toFloat())) return
         if (thumbnailReady && playbackFraction > 0f) drawProgress(canvas)
+        if (keptOpen) {
+            val edge = (minOf(imageBounds.width(), imageBounds.height()) * .46f)
+                .coerceAtMost(14f * resources.displayMetrics.density).toInt()
+            val left = imageBounds.left.toInt()
+            val top = imageBounds.top.toInt()
+            branchPin.setBounds(left, top, left + edge, top + edge)
+            branchPin.draw(canvas)
+        }
         if (symbolicLink) {
             // Match the lower-right emblems in the multicolored folder vectors.
             val edge = (minOf(imageBounds.width(), imageBounds.height()) * .46f)

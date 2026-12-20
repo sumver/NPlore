@@ -76,6 +76,10 @@ object Transfers {
             val dest: XFile,
             val move: Boolean,
             val fromClipboard: Boolean,
+            val targetPaths: Map<String, String> = emptyMap(),
+            val destinationFolder: String? = null,
+            val streamingTar: XFile? = null,
+            val preservePermissions: Boolean = false,
         ) : Work()
 
         /**
@@ -89,6 +93,7 @@ object Transfers {
             val pairs: List<Pair<XFile, XFile>>,
             val move: Boolean,
             val duplicate: Boolean = false,
+            val preservePermissions: Boolean = false,
         ) : Work() {
             // Keep generated destinations stable across retries, including partially copied directories.
             var targetNames: Map<String, String>? = null
@@ -105,6 +110,7 @@ object Transfers {
             val password: String? = null,
             val level: ArchiveWriter.Level = ArchiveWriter.Level.STANDARD,
             val hideNames: Boolean = true,
+            val targetPaths: Map<String, String> = emptyMap(),
         ) : Work()
     }
 
@@ -141,10 +147,11 @@ object Transfers {
         plan0: CopyEngine.Plan?,
     ) {
         internal var checkpoint = com.twig.core.TransferCheckpoint()
+        internal var skipFutureFailures = false
         internal var skipOnStart: com.twig.core.TransferCheckpoint.Failure? = null
         @Volatile var plan: CopyEngine.Plan? = plan0
         @Volatile var fileName = ""
-        @Volatile var fileSize = 0L
+        @Volatile var fileProgressUnknown = true
         @Volatile var copiedBytes = 0L
         @Volatile internal var preparedShare: SharePreparation.Prepared? = null
         @Volatile var fileProgress = 0 // 0..1000
@@ -160,11 +167,14 @@ object Transfers {
         @Volatile internal var tick: (() -> Unit)? = null
 
         internal val completion = CompletableDeferred<Unit>()
+        // Written by the worker and read only after the session finishes.
+        internal val deletedFiles = mutableListOf<XFile>()
 
         val cancelled = AtomicBoolean(false)
 
         /** Entries skipped because their name cannot be written into a directory (zip slip attempts); reported when the transfer ends. */
         @Volatile var refused = 0
+        @Volatile var metadataFailures = 0
 
         /** "Apply to all" remembered choice (only when the conflict dialog's checkbox is ticked). */
         @Volatile var applyAll: CopyEngine.Decision? = null
@@ -174,6 +184,8 @@ object Transfers {
             (work as? Work.Download)?.task?.cancel()
             pendingConflict?.answer(null) // If we're stuck on the conflict dialog, release it so the transfer thread sees the cancel flag
         }
+
+        internal val deletesLocalEntries = (work as? Work.Delete)?.items?.any { it.scheme == "file" } == true
 
         val isShare: Boolean get() = work is Work.Share
         val isDelete: Boolean get() = work is Work.Delete || work is Work.Purge
@@ -262,20 +274,41 @@ object Transfers {
     internal fun execute(ctx: Context, s: Session, onComplete: () -> Unit = {}, onTick: () -> Unit) {
         s.tick = onTick
         val listener = object : CopyEngine.ProgressListener {
+            private var lastProgressPost = -200L
             private var lastUi = 0L
             private var lastBytes = 0L
             private var lastT = android.os.SystemClock.elapsedRealtime()
 
-            override fun onFile(file: XFile) {
-                if (s.work is Work.Download) s.plan = CopyEngine.Plan(file.size, 1, 0)
-                s.fileName = file.name
-                s.fileSize = file.size
-                s.fileProgress = 0
+            private fun publishProgress(force: Boolean = false) {
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (!force && now - lastProgressPost < 200) return
+                lastProgressPost = now
                 post(s)
             }
 
+            override fun onFile(file: XFile) {
+                if (s.work is Work.Download) s.plan = CopyEngine.Plan(file.size, 1, 0)
+                s.fileName = file.name
+                val unknown = file.size <= 0
+                val changed = unknown != s.fileProgressUnknown
+                s.fileProgressUnknown = unknown
+                s.fileProgress = 0
+                publishProgress(force = changed)
+            }
+
+            override fun onFileProgressUnknown() {
+                if (!s.fileProgressUnknown) {
+                    s.fileProgressUnknown = true
+                    publishProgress(force = true)
+                }
+            }
+
             override fun onFileBytes(copied: Long, size: Long) {
-                s.fileProgress = if (size > 0) ((copied * 1000) / size).toInt() else 0
+                val unknown = size <= 0
+                val changed = unknown != s.fileProgressUnknown
+                s.fileProgress = if (!unknown) ((copied * 1000) / size).toInt() else 0
+                s.fileProgressUnknown = unknown
+                if (changed) publishProgress(force = true)
             }
 
             override fun onBytes(copiedTotal: Long, totalBytes: Long) {
@@ -290,43 +323,63 @@ object Transfers {
                 lastUi = now; lastT = now; lastBytes = copiedTotal
                 s.totalProgress = if (totalBytes > 0) ((copiedTotal * 1000) / totalBytes).toInt() else 0
                 s.etaSeconds = if (s.speed > 1) (totalBytes - copiedTotal) / s.speed else -1.0
-                post(s)
+                publishProgress()
             }
 
             override fun onRefused(file: XFile) {
                 s.refused++
-                post(s)
+                publishProgress()
             }
+
+            override fun onMetadataNotPreserved(file: XFile) { s.metadataFailures++ }
 
             override fun onItemDone(isDir: Boolean) {
                 if (isDir) { if (s.dirsLeft > 0) s.dirsLeft-- } else { if (s.filesLeft > 0) s.filesLeft-- }
-                post(s)
+                publishProgress()
             }
         }
 
         val result = runCatching {
-            s.skipOnStart?.let { failed ->
-                s.checkpoint.skip(failed)
-                val key = s.checkpoint.key(failed.source, failed.directory)
-                s.checkpoint.partials.remove(key)?.let { partial ->
-                    runCatching { FsRegistry.of(partial.file).delete(partial.file) }
+            s.skipOnStart?.let { s.checkpoint.skip(it, s.skipFutureFailures) }
+            s.checkpoint.failure = null
+            val copyDestination = (s.work as? Work.Copy)?.let { work ->
+                val name = work.destinationFolder
+                if (name == null || s.cancelled.get()) work.dest else {
+                    require(com.twig.core.SourceLayout.isSafeSegment(name)) { ctx.getString(R.string.batch_invalid_name, name) }
+                    val fs = FsRegistry.of(work.dest)
+                    val existing = fs.list(work.dest).firstOrNull { it.name == name }
+                    if (existing != null && !existing.isDir)
+                        throw com.twig.core.FsException(ctx.getString(R.string.err_goto_not_dir, name))
+                    existing ?: fs.mkdir(work.dest, name)
                 }
             }
+            val streamingTar = (s.work as? Work.Copy)?.streamingTar
             val pairs = when (val w = s.work) {
-                is Work.Copy -> w.items.map { it to w.dest }
+                is Work.Copy -> w.items.map { it to requireNotNull(copyDestination) }
                 is Work.Sync -> w.pairs
                 else -> emptyList()
             }
             val remaining = if (pairs.isEmpty()) s.work.items else pairs.filter { (src, dest) ->
                 "root:" + s.checkpoint.key(src, dest) !in s.checkpoint.completed
             }.map { it.first }
-            val plan = s.plan
+            // If the confirmation's optional size scan is still running, start a native
+            // directory copy without repeating that scan just to determine progress totals.
+            val copy = s.work as? Work.Copy
+            val copyWithoutTotals = s.plan == null && copy != null && !copy.move &&
+                copyDestination?.scheme == "file" && remaining.all { it.scheme == "file" } &&
+                remaining.any { it.isDir && !it.isSymbolicLink }
+            val totalsUnknown = streamingTar != null || copyWithoutTotals
+            val plan = if (totalsUnknown) CopyEngine.Plan(0, 0, 0) else s.plan
                 ?: s.work.takeIf { s.isDelete }?.let { w ->
                     CopyEngine.Plan(0, w.items.count { !it.isDir }, w.items.count { it.isDir })
                 }
-                ?: runCatching { CopyEngine.plan(remaining) }.getOrNull()
+                ?: runCatching {
+                    val work = s.work
+                    if (work is Work.Compress) ArchiveWriter.plan(remaining, work.format) { s.cancelled.get() }
+                    else CopyEngine.plan(remaining)
+                }.getOrNull()
                 ?: CopyEngine.Plan(0, 0, 0)
-            s.plan = plan
+            s.plan = plan.takeUnless { totalsUnknown }
             s.dirsLeft = plan.dirs
             s.filesLeft = plan.files
             post(s)
@@ -351,6 +404,8 @@ object Transfers {
                         val target = w.targets[index]
                         if (w.recycle && target.volume != null) store.move(target)
                         else FsRegistry.of(target.file).delete(target.file)
+                        s.deletedFiles += target.file
+                        if (target.original.path != target.file.path) s.deletedFiles += target.original
                     }
                 }
                 is Work.Purge -> {
@@ -361,9 +416,15 @@ object Transfers {
                     }
                 }
                 is Work.Download -> w.task.execute(ctx, w.dest, listener, isCancelled = { s.cancelled.get() })
-                is Work.Copy -> CopyEngine.transfer(
-                    w.items, w.dest, w.move, listener,
+                is Work.Copy -> if (streamingTar != null) CopyEngine.transferSequential(
+                    com.twig.fs.archive.StreamingTar.open(streamingTar) { s.cancelled.get() },
+                    requireNotNull(copyDestination), listener, { s.cancelled.get() }, resolverFor(s), s.checkpoint,
+                    preservePermissions = w.preservePermissions,
+                ) else CopyEngine.transfer(
+                    w.items, requireNotNull(copyDestination), w.move, listener,
                     { s.cancelled.get() }, resolverFor(s), plan.bytes, s.checkpoint,
+                    targetPaths = w.targetPaths,
+                    preservePermissions = w.preservePermissions,
                 )
                 is Work.Sync -> {
                     if (w.duplicate && w.targetNames == null) {
@@ -388,6 +449,7 @@ object Transfers {
                             srcs, dest, w.move, offset,
                             { s.cancelled.get() }, resolverFor(s), plan.bytes, s.checkpoint,
                             targetNames = w.targetNames.orEmpty(),
+                            preservePermissions = w.preservePermissions,
                         )
                         base += lastCopied
                     }
@@ -395,7 +457,7 @@ object Transfers {
                 is Work.Compress -> {
                     ArchiveWriter.compress(
                         w.items, w.destDir, w.target, w.format, listener,
-                        { s.cancelled.get() }, plan.bytes, ctx.cacheDir, w.password, w.level, w.hideNames,
+                        { s.cancelled.get() }, plan.bytes, ctx.cacheDir, w.password, w.level, w.hideNames, w.targetPaths,
                     )
                     // Only touch the source files on a successful pack; on cancel/failure
                     // the partial output is already gone, so the sources must stay.
@@ -404,16 +466,24 @@ object Transfers {
             }
         }.map { }
 
+        s.metadataFailures = s.checkpoint.metadataFailures.size
         s.finished = result
         if (s.cancelled.get() || result.isSuccess) discardPartials(s)
         finish(ctx, s, onComplete)
     }
 
     /** Retry state belongs only to the failed operation currently being shown. */
-    internal fun retrySession(previous: Session, skipFailed: Boolean = false): Session =
+    internal fun retrySession(
+        previous: Session,
+        skipFailed: Boolean = false,
+        skipFutureFailures: Boolean = false,
+    ): Session =
         Session(previous.work, previous.titleRes, previous.destLabel, previous.destIcon, null).apply {
             checkpoint = previous.checkpoint
-            if (skipFailed) skipOnStart = previous.checkpoint.failure
+            if (skipFailed) {
+                skipOnStart = previous.checkpoint.failure
+                this.skipFutureFailures = skipFutureFailures
+            }
         }
 
     internal fun discardPartials(s: Session) {
@@ -436,9 +506,8 @@ object Transfers {
                 if (firstError == null) firstError = it
                 failed++
             }
-            listener.onItemDone(file.isDir)
             s.totalProgress = ((index + 1L) * 1000 / items.size).toInt()
-            post(s)
+            listener.onItemDone(file.isDir)
         }
         if (failed > 0) throw java.io.IOException(
             ctx.getString(R.string.compare_sync_delete_failed, failed) + "\n" +
@@ -480,11 +549,20 @@ object Transfers {
             } else if (u == null) pendingResult = s
             val error = s.finished?.exceptionOrNull()
             val cancelled = s.cancelled.get() || error is ArchiveWriter.Cancelled
-            val message = when {
+            val baseMessage = when {
                 cancelled -> ctx.getString(R.string.dialog_cancel)
                 error != null -> error.message ?: ctx.getString(R.string.err_failed)
                 s.refused > 0 -> ctx.getString(R.string.msg_done_refused, s.refused)
                 else -> ctx.getString(R.string.msg_done)
+            }
+            val skipped = s.checkpoint.skippedCount.takeIf { s.titleRes == R.string.progress_extract } ?: 0
+            val message = buildString {
+                append(baseMessage)
+                if (!cancelled && error == null) {
+                    if (skipped > 0) append("\n").append(ctx.getString(R.string.transfer_failed_items_skipped, skipped))
+                    if (s.metadataFailures > 0)
+                        append("\n").append(ctx.getString(R.string.msg_metadata_not_preserved, s.metadataFailures))
+                }
             }
             OperationFeedback.finished(
                 ctx, ctx.getString(when {
@@ -493,7 +571,7 @@ object Transfers {
                     error == null -> R.string.transfer_done
                     else -> R.string.transfer_failed
                 }),
-                message, if (s.isDelete || error != null) message else s.destLabel,
+                message, if (s.isDelete || error != null || skipped > 0) message else s.destLabel,
                 cancelled = cancelled, openIntent = MainActivity.transferIntent(ctx),
                 showToast = !s.isShare || (error != null && !cancelled),
                 allowVibration = s.preparedShare?.cacheOnly != true,
@@ -612,7 +690,7 @@ class TransferService : Service() {
         else Notification.Builder(this)
 
     companion object {
-        private const val CHANNEL = "twig_transfer"
+        internal const val CHANNEL = "twig_transfer"
         private const val NOTIF_ID = 4301
         private const val ACTION_CANCEL = "com.twig.app.TRANSFER_CANCEL"
 

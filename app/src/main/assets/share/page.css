@@ -335,3 +335,23 @@ body.marker .ck { display: block; }
   .cimg .thumb { width: 50px; height: 50px; }
   #title { font-size: 14px; }
 }
+/* Name-conflict prompt shown while an upload would overwrite an existing entry. */
+#upload-conflict {
+  border: 0; border-radius: 16px; padding: 0; margin: auto;
+  width: min(420px, calc(100vw - 32px)); max-width: 420px;
+  background: var(--float); color: var(--on-surface);
+  box-shadow: 0 12px 32px var(--shadow);
+}
+#upload-conflict::backdrop { background: rgba(0, 0, 0, .32); }
+#upload-conflict form { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+#upload-conflict .conflict-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#upload-conflict h2 { margin: 0; font-size: 17px; font-weight: 600; }
+#upload-conflict .conflict-close { border: 0; background: transparent; color: var(--on-surface-variant); padding: 6px; border-radius: 999px; cursor: pointer; }
+#upload-conflict p { margin: 0; color: var(--on-surface-variant); word-break: break-all; }
+#upload-conflict label { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--on-surface-variant); }
+#upload-conflict .conflict-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+#upload-conflict .conflict-actions button { border: 0; border-radius: 999px; padding: 8px 14px; font: inherit; cursor: pointer; background: var(--inset); color: var(--on-surface); }
+#upload-conflict .conflict-actions button.primary { background: var(--primary); color: var(--on-primary); }
+@media (prefers-color-scheme: dark) {
+  #upload-conflict::backdrop { background: rgba(0, 0, 0, .55); }
+}

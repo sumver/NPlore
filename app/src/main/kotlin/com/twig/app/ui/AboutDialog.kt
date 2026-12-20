@@ -59,10 +59,12 @@ object AboutDialog {
         view.findViewById<android.view.View>(R.id.copy_twig).setOnClickListener { copy(twigUrl) }
         if (nploreUrl.isNotEmpty()) copyNplore.setOnClickListener { copy(nploreUrl) }
 
-        AlertDialog.Builder(activity)
-            .setTitle(R.string.settings_about)
+        val title = ClosableDialogTitle(activity, R.string.settings_about)
+        val dialog = AlertDialog.Builder(activity)
+            .setCustomTitle(title)
             .setView(view)
-            .setNegativeButton(R.string.dialog_close, null)
-            .show()
+            .create()
+        title.closeDialogOnClick(dialog)
+        dialog.show()
     }
 }

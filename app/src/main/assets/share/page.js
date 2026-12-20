@@ -858,10 +858,87 @@
       if (!hasFiles(ev.dataTransfer) || S.drag || viewerCovering()) return;
       ev.preventDefault();
       var t = dropTargetOf(ev.target);
-      var files = ev.dataTransfer.files;
+      var items = dropItems(ev.dataTransfer);
       hideDrop();
-      enqueue(files, t.path);
+      collectDrop(items, t.path, function (collected) { enqueueItems(collected); });
     });
+  }
+
+  /** Files and folders from a drop: entries keep their folder structure for the walk below. */
+  function dropItems(dt) {
+    var out = [], i, it, en, f;
+    if (dt.items && dt.items.length) {
+      for (i = 0; i < dt.items.length; i++) {
+        it = dt.items[i];
+        if (it.kind !== 'file') continue;
+        en = it.webkitGetAsEntry ? it.webkitGetAsEntry() : null;
+        if (en) { out.push({ entry: en }); continue; }
+        f = it.getAsFile ? it.getAsFile() : null;
+        if (f) out.push({ file: f });
+      }
+    }
+    if (!out.length && dt.files) {
+      for (i = 0; i < dt.files.length; i++) out.push({ file: dt.files[i] });
+    }
+    return out;
+  }
+
+  /**
+   * Walk dropped files/folders into per-file queue entries; directories are created on the
+   * server with `merge-folder` (same name = existing folder, a file with that name is an error).
+   */
+  function collectDrop(items, target, done) {
+    if (READ_ONLY || !S.writable) { toast(L.readonly || 'Read-only', true); return; }
+    var dir = norm(target || S.path), out = [], i = 0;
+    if (!items || !items.length) return;
+
+    function mergeFolder(baseDir, name, cb) {
+      var x = new XMLHttpRequest();
+      x.open('POST', dirUrl(baseDir) + '?op=merge-folder&name=' + encodeURIComponent(name), true);
+      x.setRequestHeader(CSRF, '1');
+      x.onload = function () {
+        if (x.status < 300) cb(null);
+        else cb(x.responseText || ('HTTP ' + x.status));
+      };
+      x.onerror = function () { cb(L.net || 'Network error'); };
+      x.send();
+    }
+
+    function walk(entry, baseDir, prefix, next) {
+      if (entry.isFile) {
+        entry.file(function (file) {
+          out.push({ file: file, name: prefix + entry.name, dir: baseDir });
+          next();
+        }, function () { next(); });
+        return;
+      }
+      if (!entry.isDirectory) { next(); return; }
+      mergeFolder(baseDir, entry.name, function (err) {
+        if (err) { toast(err, true); next(); return; }
+        var childDir = joinPath(baseDir, entry.name);
+        var reader = entry.createReader();
+        function readMore() {
+          reader.readEntries(function (children) {
+            if (!children.length) { next(); return; }
+            var j = 0;
+            (function nextChild() {
+              if (j >= children.length) { readMore(); return; }
+              walk(children[j++], childDir, prefix + entry.name + '/', nextChild);
+            })();
+          }, function () { next(); });
+        }
+        readMore();
+      });
+    }
+
+    function step() {
+      if (i >= items.length) { done(out); return; }
+      var item = items[i++];
+      if (item.entry) walk(item.entry, dir, '', step);
+      else if (item.file) { out.push({ file: item.file, name: item.file.name, dir: dir }); step(); }
+      else step();
+    }
+    step();
   }
 
   // ---------- uploads ----------
@@ -869,11 +946,26 @@
   function enqueue(files, target) {
     if (READ_ONLY || !S.writable) { toast(L.readonly || 'Read-only', true); return; }
     if (!files || !files.length) return;
-    var dir = norm(target || S.path);
-    for (var i = 0; i < files.length; i++) {
+    var dir = norm(target || S.path), items = [], i;
+    for (i = 0; i < files.length; i++) items.push({ file: files[i], name: files[i].name, dir: dir });
+    enqueueItems(items);
+  }
+
+  function hasActiveUpload() {
+    for (var i = 0; i < S.uploads.length; i++) {
+      if (S.uploads[i].state === 'wait' || S.uploads[i].state === 'run') return true;
+    }
+    return false;
+  }
+
+  function enqueueItems(items) {
+    if (!items || !items.length) return;
+    if (!hasActiveUpload()) remainingConflictAction = null;
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
       S.uploads.push({
-        file: files[i], name: files[i].name, state: 'wait', dir: dir,
-        loaded: 0, total: files[i].size || 0, speed: 0, last: 0, t0: 0
+        file: it.file, name: it.name || it.file.name, state: 'wait', dir: norm(it.dir || S.path),
+        loaded: 0, total: it.file.size || 0, speed: 0, last: 0, t0: 0
       });
     }
     renderUploads();
@@ -892,6 +984,7 @@
         if (S.uploads[i].state === 'done') any = true;
         if (S.uploads[i].state === 'bad') failed++;
       }
+      remainingConflictAction = null;
       if (any) { S.treeKids = {}; load(); }
       if (failed) toast(L.uploadFailed || 'Upload failed', true);
       setTimeout(function () { S.uploads = []; renderUploads(); }, 1200);
@@ -900,51 +993,163 @@
     startUpload(u);
   }
 
+  function uploadStopped(u, msg) {
+    if (u.state !== 'run') return;
+    u.state = 'bad';
+    if (msg) toast(msg, true);
+    S.busy = false;
+    renderUploads();
+    pump();
+  }
+
+  function uploadDone(u) {
+    u.state = 'done';
+    u.loaded = u.total;
+    S.busy = false;
+    renderUploads();
+    pump();
+  }
+
+  /** Cancel the running upload and everything still waiting behind it (conflict dialog closed). */
+  function cancelPendingUploads() {
+    var i, it, x;
+    for (i = 0; i < S.uploads.length; i++) {
+      it = S.uploads[i];
+      if (it.state === 'wait' || it.state === 'run') it.state = 'bad';
+    }
+    for (i = 0; i < S.uploads.length; i++) {
+      it = S.uploads[i];
+      x = it.xhr;
+      it.xhr = null;
+      if (x) { try { x.abort(); } catch (e) { /* already finished */ } }
+    }
+    S.busy = false;
+    renderUploads();
+    pump();
+  }
+
+  // Name conflicts: check first, then ask skip / auto-numbered rename / overwrite; the
+  // "apply to all" box remembers the answer until this upload batch ends.
+  var remainingConflictAction = null;
+
+  function ensureConflictDialog() {
+    var d = $('upload-conflict');
+    if (d || !document.createElement) return d;
+    d = document.createElement('dialog');
+    d.id = 'upload-conflict';
+    d.innerHTML = '<form method="dialog">' +
+      '<div class="conflict-heading"><h2 id="conflict-title">' +
+      esc(L.conflictTitle || 'A file with the same name exists') + '</h2>' +
+      '<button class="conflict-close" value="" aria-label="' + esc(L.close || 'Close') + '">' +
+      icon('i-x') + '</button></div>' +
+      '<p id="conflict-name"></p>' +
+      '<label><input type="checkbox" id="conflict-all">' +
+      esc(L.applyAll || 'Apply to all that follow') + '</label>' +
+      '<div class="conflict-actions">' +
+      '<button value="skip" autofocus>' + esc(L.skip || 'Skip') + '</button>' +
+      '<button value="rename">' + esc(L.renameAuto || 'Rename (auto-numbered)') + '</button>' +
+      '<button value="overwrite" class="primary">' + esc(L.overwrite || 'Overwrite') + '</button>' +
+      '</div></form>';
+    document.body.appendChild(d);
+    return d;
+  }
+
+  function conflictAction(relName, cb) {
+    if (remainingConflictAction) { cb(remainingConflictAction); return; }
+    var d = ensureConflictDialog();
+    if (!d || !d.showModal) {
+      var ok = window.confirm((L.conflictTitle || 'A file with the same name exists') + '\n' + relName +
+        '\n' + (L.overwrite || 'Overwrite') + '?');
+      cb(ok ? 'overwrite' : 'skip');
+      return;
+    }
+    $('conflict-name').textContent = relName;
+    $('conflict-all').checked = false;
+    d.returnValue = '';
+    function onClose() {
+      d.removeEventListener('close', onClose);
+      var v = d.returnValue || '';
+      if (v && $('conflict-all').checked) remainingConflictAction = v;
+      cb(v || null);
+    }
+    d.addEventListener('close', onClose);
+    d.showModal();
+  }
+
   function startUpload(u) {
-    var fd = new FormData();
-    fd.append('f', u.file, u.file.name);
-    var x = new XMLHttpRequest();
     u.state = 'run';
     u.t0 = +new Date();
     u.last = u.t0;
-    u.xhr = x;
+    u.lastLoaded = 0;
+    u.loaded = 0;
     S.busy = true;
     renderUploads();
-    x.upload.onprogress = function (ev) {
-      if (!ev.lengthComputable) return;
-      var now = +new Date();
-      u.loaded = ev.loaded;
-      u.total = ev.total;
-      if (now - u.last > 250) {
-        u.speed = (ev.loaded - (u.lastLoaded || 0)) / ((now - u.last) / 1000);
-        u.lastLoaded = ev.loaded;
-        u.last = now;
+    var dir = u.dir || S.path;
+
+    function request(op, body, extra, onload) {
+      var x = new XMLHttpRequest();
+      u.xhr = x;
+      x.open('POST', dirUrl(dir) + '?op=' + op + '&name=' + encodeURIComponent(u.file.name) + (extra || ''), true);
+      x.setRequestHeader(CSRF, '1');
+      if (body) {
+        x.upload.onprogress = function (ev) {
+          if (!ev.lengthComputable) return;
+          var now = +new Date();
+          u.loaded = ev.loaded;
+          u.total = ev.total;
+          if (now - u.last > 250) {
+            u.speed = (ev.loaded - (u.lastLoaded || 0)) / ((now - u.last) / 1000);
+            u.lastLoaded = ev.loaded;
+            u.last = now;
+          }
+          renderUploads();
+          var fill = document.getElementById('uf' + S.uploads.indexOf(u));
+          if (fill) fill.style.width = (u.total ? (u.loaded / u.total * 100) : 0) + '%';
+        };
       }
-      renderUploads();
-      var fill = document.getElementById('uf' + S.uploads.indexOf(u));
-      if (fill) fill.style.width = (u.total ? (u.loaded / u.total * 100) : 0) + '%';
-    };
-    x.onload = function () {
-      u.state = x.status < 300 ? 'done' : 'bad';
-      S.busy = false;
-      renderUploads();
-      pump();
-    };
-    x.onerror = function () {
-      u.state = 'bad';
-      S.busy = false;
-      renderUploads();
-      pump();
-    };
-    x.onabort = function () {
-      u.state = 'bad';
-      S.busy = false;
-      renderUploads();
-      pump();
-    };
-    x.open('POST', dirUrl(u.dir || S.path) + '?op=upload', true);
-    x.setRequestHeader(CSRF, '1');
-    x.send(fd);
+      x.onload = function () {
+        if (u.xhr === x) u.xhr = null;
+        onload(x);
+      };
+      x.onerror = function () {
+        if (u.xhr === x) u.xhr = null;
+        uploadStopped(u, L.net || 'Network error');
+      };
+      x.onabort = function () {
+        if (u.xhr === x) u.xhr = null;
+        uploadStopped(u, null);
+      };
+      x.send(body || null);
+    }
+
+    function send(extra) {
+      request('upload-file', u.file, extra, function (x) {
+        if (x.status === 412) {
+          conflictAction(u.name, function (action) {
+            if (!action) { cancelPendingUploads(); return; }
+            if (action === 'skip') { uploadDone(u); return; }
+            send(action === 'rename' ? '&rename=1' : '&overwrite=1');
+          });
+          return;
+        }
+        if (x.status >= 300) { uploadStopped(u, (x.responseText || '') + ' (' + x.status + ')'); return; }
+        uploadDone(u);
+      });
+    }
+
+    request('upload-file', null, '&check=1', function (x) {
+      if (x.status === 204) { send(''); return; }
+      if (x.status === 412) {
+        conflictAction(u.name, function (action) {
+          if (!action) { cancelPendingUploads(); return; }
+          if (action === 'skip') { uploadDone(u); return; }
+          send(action === 'rename' ? '&rename=1' : '&overwrite=1');
+        });
+        return;
+      }
+      if (x.status >= 300) { uploadStopped(u, (x.responseText || '') + ' (' + x.status + ')'); return; }
+      send('');
+    });
   }
 
   function renderUploads() {

@@ -1,9 +1,7 @@
 package com.twig.app
 
 import android.content.Context
-import android.content.Intent
 import android.content.pm.ApplicationInfo
-import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import androidx.exifinterface.media.ExifInterface
 import androidx.exifinterface.media.ExifInterface.TAG_COLOR_SPACE
@@ -39,10 +37,12 @@ import com.twig.core.XFile
 import com.twig.core.UnixMetadata
 import com.twig.core.UnixMetadataSource
 import com.twig.core.UnixPermissions
+import com.twig.fs.local.LocalFileSystem
+import com.twig.fs.network.SftpFileSystem
 import java.io.ByteArrayInputStream
 
 /**
- * Data source for the properties card: basic info + open-with (default app / available apps) +
+ * Data source for the properties card: basic info +
  * EXIF (images) / media info (audio & video) / app info (apk) appended by type.
  * All via system APIs (ExifInterface / MediaMetadataRetriever / PackageManager), zero extra
  * dependencies; non-local sources are read via openInput stream or StreamProvider's content
@@ -60,7 +60,12 @@ object FileInfo {
         val loading: Boolean = false,
         /** Row index that starts a new block (a hairline is drawn above it); the dialog uses it for merged Media rows. */
         val dividerBefore: Int? = null,
+        val unixEdits: Map<UnixField, Long> = emptyMap(),
     )
+    enum class UnixField(val label: Int) {
+        PERMISSIONS(R.string.info_permissions), UID(R.string.info_uid), GID(R.string.info_gid),
+    }
+
     data class Details(val sections: List<Section>, val error: String? = null)
 
     /** Visible page order; null section denotes the lazily computed Hash page. */
@@ -73,7 +78,7 @@ object FileInfo {
         val unixTitle = s(ctx, R.string.info_section_unix)
         return buildList {
             addAll(pages.filter { it.title != unixTitle })
-            if (!selection && !file.isDir && file.canRead) add(Tab(s(ctx, R.string.info_tab_hash), null))
+            if (!selection && !file.isDir && file.isReadable) add(Tab(s(ctx, R.string.info_tab_hash), null))
             addAll(pages.filter { it.title == unixTitle })
         }
     }
@@ -134,8 +139,38 @@ object FileInfo {
         val rows = buildList {
             add(s(ctx, R.string.info_selected) to files.size.toString())
             add(s(ctx, R.string.info_contains) to s(ctx, R.string.info_contains_value, dirs, files.size - dirs))
-            if (dirs > 0) add(s(ctx, R.string.info_contains_all) to s(ctx, R.string.info_contains_value, stat.dirs, stat.files))
-            add(s(ctx, R.string.info_total_size) to s(ctx, R.string.info_size_value, Format.size(stat.bytes), "%,d".format(stat.bytes)))
+            if (dirs > 0 && !stat.failed) add(s(ctx, R.string.info_contains_all) to s(ctx, R.string.info_contains_value, stat.dirs, stat.files))
+            if (stat.failed) add("" to s(ctx, R.string.index_read_failed))
+            else add(s(ctx, if (stat.incomplete) R.string.index_known_bytes else R.string.info_total_size) to
+                s(ctx, R.string.info_size_value, Format.size(stat.bytes), "%,d".format(stat.bytes)))
+        }
+        return Details(listOf(Section(s(ctx, R.string.info_section_basic), rows)))
+    }
+
+    /** Properties from stored metadata only; never inspect or open the original source. */
+    fun stored(ctx: Context, file: XFile, name: String = file.name,
+        totals: com.twig.app.index.IndexTotals? = null,
+        directCounts: Pair<Long, Long>? = null): Details {
+        val rows = buildList {
+            add(s(ctx, R.string.common_name) to name)
+            add(s(ctx, R.string.info_path) to file.path)
+            if (file.scheme != "index") add(s(ctx, R.string.info_source) to Format.schemeLabel(file.scheme))
+            add(s(ctx, R.string.info_type) to (if (file.isSymbolicLink) s(ctx, R.string.info_symbolic_link) else if (file.isDir) s(ctx, R.string.info_folder) else OpenFiles.mimeOf(file.name)))
+            file.linkTarget?.let { add(s(ctx, R.string.info_link_target) to it) }
+            val modified = s(ctx, R.string.info_modified) to if (file.lastModified > 0)
+                Format.time(file.lastModified, ctx) else s(ctx, R.string.info_unavailable)
+            if (file.isDir) add(s(ctx, R.string.info_contains) to (directCounts?.let { (dirs, files) ->
+                s(ctx, R.string.info_contains_value, dirs, files)
+            } ?: s(ctx, R.string.info_unavailable)))
+            if (file.isDir) add(modified)
+            if (totals != null) {
+                add(s(ctx, R.string.info_contains_all) to s(ctx, R.string.info_contains_value, totals.directories, totals.files))
+                add(s(ctx, if (totals.exact) R.string.info_total_size else R.string.index_known_bytes) to
+                    s(ctx, R.string.info_size_value, Format.size(totals.knownBytes), "%,d".format(totals.knownBytes)))
+            } else if (!file.isDir && file.size >= 0) {
+                add(s(ctx, R.string.common_size) to s(ctx, R.string.info_size_value, Format.size(file.size), "%,d".format(file.size)))
+            }
+            if (!file.isDir) add(modified)
         }
         return Details(listOf(Section(s(ctx, R.string.info_section_basic), rows)))
     }
@@ -143,7 +178,7 @@ object FileInfo {
     /** Listing metadata first; no file reads or directory listings before the card appears. */
     fun initial(ctx: Context, file: XFile): Details = Details(buildList {
         add(basic(ctx, file, includeContents = false))
-        if (!file.isDir && file.canRead && (OpenFiles.isVideo(file) || OpenFiles.isAudio(file)))
+        if (!file.isDir && file.isReadable && (OpenFiles.isVideo(file) || OpenFiles.isAudio(file)))
             add(Section(s(ctx, R.string.info_section_media), emptyList(), loading = true))
         if (supportsUnix(file)) add(unixSection(ctx, file, null).copy(loading = true))
     })
@@ -171,7 +206,7 @@ object FileInfo {
             } else (FsRegistry.of(file) as? UnixMetadataSource)?.unixMetadata(file)
         }.getOrNull()
         sections += basic(ctx, inspected, remote, unix = unix)
-        if (!file.isDir && file.canRead) {
+        if (!file.isDir && file.isReadable) {
             when {
                 remote != null -> remoteMedia(ctx, remote)?.let { sections += it }
                 OpenFiles.isImage(file) -> exif(ctx, file)?.let { sections += it }
@@ -193,7 +228,7 @@ object FileInfo {
 
     private fun basic(ctx: Context, file: XFile, remote: MediaDetails? = null, includeContents: Boolean = true, unix: UnixMetadata? = null): Section {
         val rows = ArrayList<Pair<String, String>>()
-        rows += s(ctx, R.string.info_name) to file.name
+        rows += s(ctx, R.string.common_name) to file.name
         val trash = if (file.scheme == "trash" && file.path != "/") (FsRegistry.of(file) as TrashFileSystem).let { fs ->
             val item = fs.item(file)
             val payload = fs.store.payload(item.entry, item.relative)
@@ -237,15 +272,14 @@ object FileInfo {
             // specifically — use the real value when available
             val bytes = remote?.size?.takeIf { it > 0 } ?: file.size
             if (bytes > 0 || Format.sizeOrNull(file) != null) {
-                rows += s(ctx, R.string.info_size) to
+                rows += s(ctx, R.string.common_size) to
                     s(ctx, R.string.info_size_value, Format.size(bytes), "%,d".format(bytes))
             }
         }
         val modified = unix?.modified ?: trash?.st_mtime?.times(1000) ?: file.lastModified
         if (modified > 0) rows += s(ctx, R.string.info_modified) to Format.time(modified, ctx)
         if (trash == null) rows += s(ctx, R.string.info_writable) to
-            s(ctx, if (file.canWrite) R.string.info_yes else R.string.info_no)
-        if (!file.isDir && file.canRead) rows += apps(ctx, file) // open-with merged into basic info
+            s(ctx, if (file.isWritable) R.string.info_yes else R.string.info_no)
         return Section(s(ctx, R.string.info_section_basic), rows)
     }
 
@@ -253,7 +287,7 @@ object FileInfo {
         (file.scheme == "trash" && file.path != "/") ||
         runCatching { FsRegistry.of(file) is UnixMetadataSource }.getOrDefault(false)
 
-    private fun unixSection(ctx: Context, file: XFile, attributes: UnixMetadata?): Section {
+    internal fun unixSection(ctx: Context, file: XFile, attributes: UnixMetadata?): Section {
         val rows = buildList {
             val mode = attributes?.mode ?: file.unixMode
             add(s(ctx, R.string.info_permissions) to if (mode != null)
@@ -263,11 +297,33 @@ object FileInfo {
                 add(s(ctx, R.string.info_uid) to attributes.uid.toString())
                 add(s(ctx, R.string.info_gid) to attributes.gid.toString())
                 if (attributes.accessed > 0) add(s(ctx, R.string.info_accessed) to Format.time(attributes.accessed, ctx))
-                if (attributes.changed > 0) add(s(ctx, R.string.info_changed) to Format.time(attributes.changed, ctx))
+                attributes.changed?.takeIf { it > 0 }?.let { add(s(ctx, R.string.info_changed) to Format.time(it, ctx)) }
                 attributes.selinuxContext?.let { add(s(ctx, R.string.info_selinux_context) to it) }
             }
         }
-        return Section(s(ctx, R.string.info_section_unix), rows)
+        return Section(s(ctx, R.string.info_section_unix), rows,
+            unixEdits = attributes?.let { unixEdits(file, it) }.orEmpty())
+    }
+
+    internal fun unixEdits(file: XFile, attributes: UnixMetadata): Map<UnixField, Long> {
+        val type = attributes.mode and 0xF000
+        if (file.isSymbolicLink || (type != 0x8000 && type != 0x4000)) return emptyMap()
+        val fs = FsRegistry.of(file)
+        val local = fs as? LocalFileSystem
+        val sftp = fs is SftpFileSystem
+        val permissions = sftp || local?.supportsPermissionEdit(file, attributes.uid == android.os.Process.myUid().toLong()) == true
+        val ownership = sftp || local?.supportsOwnershipEdit(file) == true
+        if (!permissions && !ownership) return emptyMap()
+        if (local != null && UnixFiles.isReadOnlyMount(file.path)) return emptyMap()
+        return buildMap {
+            if (permissions) {
+                put(UnixField.PERMISSIONS, attributes.mode.toLong())
+            }
+            if (ownership) {
+                put(UnixField.UID, attributes.uid)
+                put(UnixField.GID, attributes.gid)
+            }
+        }
     }
 
     /**
@@ -277,27 +333,13 @@ object FileInfo {
      * ([com.twig.app.ui.DirStat]), so we don't compute it here in [load] — that runs once,
      * whereas these two rows must update live with scan progress.
      */
-    fun dirStatRows(ctx: Context, stat: com.twig.app.ui.DirStat): List<Pair<String, String>> = listOf(
+    fun dirStatRows(ctx: Context, stat: com.twig.app.ui.DirStat): List<Pair<String, String>> = if (stat.failed)
+        listOf("" to s(ctx, R.string.index_read_failed)) else listOf(
         s(ctx, R.string.info_contains_all) to
             s(ctx, R.string.info_contains_value, stat.dirs, stat.files),
-        s(ctx, R.string.info_total_size) to
+        s(ctx, if (stat.incomplete) R.string.index_known_bytes else R.string.info_total_size) to
             s(ctx, R.string.info_size_value, Format.size(stat.bytes), "%,d".format(stat.bytes)),
     )
-
-    // ---- Open with ----
-
-    private fun apps(ctx: Context, file: XFile): List<Pair<String, String>> = runCatching {
-        val pm = ctx.packageManager
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(StreamProvider.uriFor(ctx, file), OpenFiles.mimeOf(file.name))
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        val rows = ArrayList<Pair<String, String>>()
-        pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
-            ?.takeIf { it.packageName != "android" } // system returns the resolver itself when there's no default
-            ?.let { rows += s(ctx, R.string.info_default_app) to it.loadLabel(pm).toString() }
-        rows
-    }.getOrDefault(emptyList())
 
     // ---- Image EXIF ----
 

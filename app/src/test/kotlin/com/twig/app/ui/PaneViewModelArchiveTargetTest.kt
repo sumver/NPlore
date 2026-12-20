@@ -87,6 +87,52 @@ class PaneViewModelArchiveTargetTest {
     }
 
     @Test
+    fun `expanded external archive has a file source and a mounted directory`() = runTest(dispatcher) {
+        val source = XFile("file", archive.path, isDir = false, size = archive.length())
+        vm.mountExternal(source)
+        advanceUntilIdle()
+
+        assertTrue(nodeFor(archive.path).expanded)
+        assertEquals(ZipFileSystem.SCHEME, vm.currentDir?.scheme)
+        assertEquals(source, vm.currentReadSelection())
+    }
+
+    @Test
+    fun `archive shortcut mounts a renamed archive at the top of the pane`() = runTest(dispatcher) {
+        val renamed = File(ext, "shortcut.dat")
+        assertTrue(archive.renameTo(renamed))
+        try {
+            vm.mountTypedFile(XFile("file", renamed.path, isDir = false), OpenType.ARCHIVE, parent = null)
+            advanceUntilIdle()
+            assertTrue(nodeFor(renamed.path).expanded)
+            assertEquals(ZipFileSystem.SCHEME, vm.state.value.currentDir?.scheme)
+        } finally {
+            renamed.delete()
+        }
+    }
+
+    @Test
+    fun `open as archive mounts a zip with a misleading suffix without changing its identity`() = runTest(dispatcher) {
+        val renamed = File(ext, "box.sqlite")
+        assertTrue(archive.renameTo(renamed))
+        try {
+            openTree()
+            advanceUntilIdle()
+
+            vm.openAsArchive(nodeFor(renamed.path))
+            advanceUntilIdle()
+
+            assertTrue(nodeFor(renamed.path).expanded)
+            assertFalse(vm.isSqlite(nodeFor(renamed.path).file))
+            assertEquals(ZipFileSystem.SCHEME, vm.state.value.currentDir?.scheme)
+            assertEquals("${renamed.path}${ArchiveFileSystem.SEP}", vm.state.value.currentDir?.path)
+            assertEquals("inside.txt", nodeFor("${renamed.path}${ArchiveFileSystem.SEP}inside.txt").file.name)
+        } finally {
+            renamed.delete()
+        }
+    }
+
+    @Test
     fun `expanding an archive records its host directory once, collapsing does not`() = runTest(dispatcher) {
         openTree()
         advanceUntilIdle()

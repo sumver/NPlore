@@ -3,9 +3,32 @@ package com.twig.core
 import java.io.OutputStream
 
 /** Explicit opt-in: append must preserve all existing bytes, including after a failed write. */
-interface ResumableWrite {
+interface ResumableWrite : WriteEntryLookup {
     fun canResumeWrites(directory: XFile): Boolean = true
     fun appendPartial(file: XFile): OutputStream
+
+    /** True when named lookups in this directory can avoid enumerating its children. */
+    fun supportsDirectWriteLookup(directory: XFile): Boolean = false
+
+    override fun findWriteEntries(directory: XFile, names: Set<String>): List<XFile> =
+        (this as FileSystem).list(directory).filter { it.name in names }
+}
+
+/** Exact child lookups for staging validation. Only confirmed missing entries may be omitted. */
+interface WriteEntryLookup {
+    fun findWriteEntries(directory: XFile, names: Set<String>): List<XFile>
+}
+
+/** Optional source listings tailored to transfer planning and execution. */
+interface CopyListingSource {
+    fun listForCopyPlan(directory: XFile): List<XFile>
+    fun listForCopy(directory: XFile): List<XFile>
+}
+
+/** Optional exclusive creation of a new final file, with cleanup on write failure. */
+interface DirectNewFileWrite {
+    /** Returns null only if direct creation is unavailable before any write. */
+    fun writeNewFile(directory: XFile, name: String, write: (OutputStream) -> Unit): XFile?
 }
 
 /** Owned by one transfer, reused only by its manual retries. Never infer completion from file size. */
@@ -13,11 +36,26 @@ class TransferCheckpoint {
     data class Partial(val file: XFile, val name: String, val replacing: XFile? = null)
     data class Failure(val source: XFile, val directory: XFile, var targetName: String = source.name)
     var failure: Failure? = null
-    private val skipped = linkedSetOf<String>()
-    fun skip(failed: Failure) { skipped.add(locationKey(failed.source, failed.directory)) }
-    fun isSkipped(source: XFile, directory: XFile): Boolean = locationKey(source, directory) in skipped
-    private fun locationKey(source: XFile, directory: XFile) = source.toUri() + "\u0000" + directory.toUri()
+    private val skipped = mutableMapOf<String, MutableSet<String>>()
+    internal var skipFutureFailures = false
+        private set
+    var skippedCount = 0
+        private set
 
+    fun skip(failed: Failure, skipFuture: Boolean = false) {
+        if (skipFuture) skipFutureFailures = true
+        if (skipped.getOrPut(failed.source.toUri()) { mutableSetOf() }.add(failed.directory.toUri())) skippedCount++
+        partials.remove(key(failed.source, failed.directory))?.let { partial ->
+            runCatching { FsRegistry.of(partial.file).delete(partial.file) }
+        }
+    }
+    fun isSkipped(source: XFile, directory: XFile): Boolean =
+        skipped[source.toUri()]?.contains(directory.toUri()) == true
+
+    /** Sequential entry identities are unique within their one transfer, even before parents exist. */
+    internal fun isSourceSkipped(source: XFile): Boolean = source.toUri() in skipped
+
+    val metadataFailures = linkedSetOf<String>()
     val completed = linkedSetOf<String>()
     val outputs = linkedMapOf<String, XFile>()
     val partials = linkedMapOf<String, Partial>()

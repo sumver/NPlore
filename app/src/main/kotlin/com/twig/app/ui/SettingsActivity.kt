@@ -931,6 +931,13 @@ class SettingsActivity : TwigActivity() {
                 get = { Prefs.rowDivider(this) },
                 set = { Prefs.setRowDivider(this, it) },
             ),
+            switchDef(
+                "allow_multiple_expanded", R.string.settings_allow_multiple_expanded_nodes,
+                getString(R.string.settings_allow_multiple_expanded_nodes_desc),
+                keywords = "多分支 展开 保持展开 独立分支 树 目录 accordion multiple expanded nodes branches",
+                get = { Prefs.allowMultipleExpandedNodes(this) },
+                set = { Prefs.setAllowMultipleExpandedNodes(this, it) },
+            ),
         )
 
         // ---------- Layout (panes, bars, title-bar entries, launcher long-press menu) ----------
@@ -1086,12 +1093,13 @@ class SettingsActivity : TwigActivity() {
         // ---------- Grid & thumbnails ----------
         val grid = listOf(
             choiceDef(
-                "grid_mode", R.string.settings_grid_mode,
-                keywords = "网格 宫格 大图 列表 grid view mode tree list media all",
+                "grid_mode", R.string.action_view_mode,
+                keywords = "网格 宫格 大图 列表 紧凑 视图 模式 grid view mode list compact media all",
                 options = arrayOf(
-                    getString(R.string.settings_grid_off),
-                    getString(R.string.settings_grid_media),
-                    getString(R.string.settings_grid_all),
+                    getString(R.string.view_mode_grid_off),
+                    getString(R.string.view_mode_grid_media),
+                    getString(R.string.view_mode_grid_all),
+                    getString(R.string.view_mode_compact),
                 ),
                 get = { Prefs.thumbsGrid(this) },
                 set = { Prefs.setThumbsGrid(this, it) },
@@ -1179,6 +1187,12 @@ class SettingsActivity : TwigActivity() {
                 set = { Prefs.setAskOpenWith(this, it) },
             ),
             actionDef(
+                "entry_menu_items", R.string.settings_entry_menu,
+                desc = getString(R.string.settings_entry_menu_desc),
+                keywords = "文件菜单 文件夹菜单 长按菜单 条目菜单 自定义 顺序 显示隐藏 file folder entry menu customize visible order",
+                subtitle = { getString(R.string.settings_entry_menu_desc) },
+            ) { _ -> EntryMenuItemsDialog.show(this) },
+            actionDef(
                 "clear_open_defaults", R.string.settings_clear_open_defaults,
                 desc = getString(R.string.settings_clear_open_defaults),
                 keywords = "清除 打开方式 默认 记住 应用 clear remembered defaults open with",
@@ -1231,7 +1245,19 @@ class SettingsActivity : TwigActivity() {
 
         // ---------- Media (video player + music) ----------
         val speeds = intArrayOf(150, 200, 300)
+        val autoLoopSeconds = listOf(0, 30, 60, 120, 300, 600)
+        val autoLoopOptions = arrayOf(
+            getString(R.string.common_off), "30s", "60s", "2m", "5m", "10m",
+        )
         val media = listOf(
+            choiceDef(
+                "auto_loop_short_videos", R.string.settings_auto_loop_short_videos,
+                keywords = "自动循环 短视频 循环播放 重播 时长 loop short videos",
+                subsection = R.string.settings_section_player,
+                options = autoLoopOptions,
+                get = { autoLoopSeconds.indexOf(Prefs.autoLoopVideoSeconds(this)).coerceAtLeast(0) },
+                set = { Prefs.setAutoLoopVideoSeconds(this, autoLoopSeconds[it]) },
+            ),
             switchDef(
                 "start_without_audio", R.string.settings_start_videos_without_audio,
                 getString(R.string.settings_start_videos_without_audio_desc),
@@ -1388,7 +1414,7 @@ class SettingsActivity : TwigActivity() {
                 subtitle = { privilegedSubtitle() },
             ) { sub ->
                 val options = arrayOf(
-                    getString(R.string.priv_mode_off),
+                    getString(R.string.common_off),
                     getString(R.string.priv_mode_root),
                     getString(R.string.priv_mode_shizuku),
                 )
@@ -1446,6 +1472,37 @@ class SettingsActivity : TwigActivity() {
                     { build() },
                 )
             },
+            switchDef(
+                "index_properties_use", R.string.index_properties_use,
+                getString(R.string.index_use_complete),
+                keywords = "索引 属性 使用索引 加速 文件属性 index properties use generate",
+                get = { com.twig.app.index.ScanExclusionSettings.propertiesUseIndex(this) },
+                set = { com.twig.app.index.ScanExclusionSettings.setPropertiesUseIndex(this, it) },
+            ),
+            switchDef(
+                "index_usage_use", R.string.index_usage_use,
+                getString(R.string.index_use_complete),
+                keywords = "索引 空间 占用 使用索引 加速 存储分析 index usage storage use",
+                get = { com.twig.app.index.ScanExclusionSettings.usageUseIndex(this) },
+                set = { com.twig.app.index.ScanExclusionSettings.setUsageUseIndex(this, it) },
+            ),
+            actionDef(
+                "scan_exclusions_common", R.string.scan_exclusions_common,
+                desc = getString(R.string.scan_exclusions_settings_desc),
+                keywords = "排除 忽略 目录 规则 扫描 全局 exclusions ignore twigignore scan directory",
+                subtitle = { getString(R.string.scan_exclusions_settings_desc) },
+            ) { _ ->
+                showScanExclusions(
+                    this, this, listOf(com.twig.core.XFile("file", "/", true)), commonOnly = true,
+                )
+            },
+            switchDef(
+                "scan_gitignore", R.string.scan_gitignore,
+                getString(R.string.scan_exclusions_files),
+                keywords = "gitignore 忽略 排除 目录 扫描 规则 exclusions ignore scan",
+                get = { com.twig.app.index.ScanExclusionSettings.gitignore(this) },
+                set = { com.twig.app.index.ScanExclusionSettings.setGitignore(this, it) },
+            ),
             // The subtitle shows "the current order" rather than a feature description:
             // the description is in the dialog, while the order is the only state for this item.
             actionDef(

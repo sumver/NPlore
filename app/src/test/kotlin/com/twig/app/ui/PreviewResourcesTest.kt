@@ -1,15 +1,23 @@
 package com.twig.app.ui
 
+import android.app.Activity
 import android.net.Uri
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.drawable.BitmapDrawable
 import android.os.Looper
 import android.view.MenuItem
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient.FileChooserParams
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import androidx.appcompat.view.menu.MenuBuilder
 import androidx.appcompat.widget.Toolbar
 import com.twig.app.R
 import com.twig.core.FsRegistry
+import com.twig.core.XFile
 import com.twig.fs.local.LocalFileSystem
 import org.junit.Assert.*
 import org.junit.Before
@@ -21,6 +29,10 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.util.ReflectionHelpers
+import java.io.File
+import java.nio.file.Files
 
 /** Exercise the actual preview client: a blocked request must never return null (network fallback). */
 @RunWith(RobolectricTestRunner::class)
@@ -37,15 +49,22 @@ class PreviewResourcesTest {
             .invoke(activity)
     }
 
-    private fun resourceItem(): MenuItem {
+    private fun menuItem(title: Int): MenuItem {
         val menu = activity.findViewById<Toolbar>(R.id.toolbar).menu
         return (0 until menu.size()).map { menu.getItem(it) }
-            .first { it.title == activity.getString(R.string.viewer_load_external_resources) }
+            .first { it.title == activity.getString(title) }
     }
+
+    private fun resourceItem() = menuItem(R.string.viewer_load_external_resources)
 
     private fun loadResources() {
         val menu = activity.findViewById<Toolbar>(R.id.toolbar).menu as MenuBuilder
         assertTrue(menu.performItemAction(resourceItem(), 0))
+    }
+
+    private fun toggleJavascript() {
+        val menu = activity.findViewById<Toolbar>(R.id.toolbar).menu as MenuBuilder
+        assertTrue(menu.performItemAction(menuItem(R.string.viewer_enable_javascript), 0))
     }
 
     @Before
@@ -53,6 +72,10 @@ class PreviewResourcesTest {
         FsRegistry.register(LocalFileSystem())
         val file = temp.newFile("README.md")
         file.writeText("# Preview")
+        open(file)
+    }
+
+    private fun open(file: File) {
         activity = Robolectric.buildActivity(
             TextViewerActivity::class.java,
             Intent(org.robolectric.RuntimeEnvironment.getApplication(), TextViewerActivity::class.java)
@@ -62,15 +85,261 @@ class PreviewResourcesTest {
                 .putExtra("preview", true),
         ).setup().visible().get()
         web = activity.findViewById(R.id.webview)
+        await { !ReflectionHelpers.getField<Boolean>(activity, "loading") }
     }
 
-    private fun request(value: String) = object : WebResourceRequest {
+    private fun await(condition: () -> Boolean) {
+        repeat(400) {
+            shadowOf(Looper.getMainLooper()).idle()
+            if (condition()) return
+            Thread.sleep(5)
+        }
+        assertTrue("Preview operation did not complete", condition())
+    }
+
+    private fun request(value: String, mainFrame: Boolean = false) = object : WebResourceRequest {
         override fun getUrl() = Uri.parse(value)
-        override fun isForMainFrame() = false
+        override fun isForMainFrame() = mainFrame
         override fun isRedirect() = false
         override fun hasGesture() = false
         override fun getMethod() = "GET"
         override fun getRequestHeaders() = emptyMap<String, String>()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `opening HTML caches its favicon and updates a row that was waiting for it`() {
+        val directory = temp.newFolder("first")
+        val page = directory.resolve("index.html").apply { writeText("<link rel='icon' href='favicon.ico'>") }
+        val ico = directory.resolve("favicon.ico").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        open(page)
+        val file = XFile("file", page.path, false, page.length(), page.lastModified())
+        val other = file.copy(path = temp.newFolder("second").resolve("index.html").path)
+        val row = ImageView(activity).apply {
+            layoutParams = ViewGroup.LayoutParams(26, 26)
+            setPadding(2, 2, 2, 2)
+        }
+        Thumbs.bind(row, file, growPx = 96)
+        assertFalse(Thumbs.canThumb(file))
+        assertNull(Thumbs.cached(file))
+        assertNull(row.drawable)
+
+        val origin = "https://" + Uri.parse(shadowOf(web).lastLoadedUrl).authority
+        val iconResponse = web.webViewClient.shouldInterceptRequest(web, request(origin + ico.path))!!
+        assertEquals("image/x-icon", iconResponse.mimeType)
+        assertArrayEquals(ico.readBytes(), iconResponse.data.use { it.readBytes() })
+        val external = request("https://example.org/favicon.ico")
+        assertEquals("", web.webViewClient.shouldInterceptRequest(web, external)!!.data.bufferedReader().use { it.readText() })
+
+        val bitmap = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
+        web.webChromeClient!!.onReceivedIcon(web, bitmap)
+        await { row.drawable is BitmapDrawable }
+        assertEquals(26, row.layoutParams.width)
+        assertEquals(26, row.layoutParams.height)
+        assertEquals(2, row.paddingLeft)
+        assertEquals(ImageView.ScaleType.FIT_CENTER, row.scaleType)
+        assertNotNull(Thumbs.cached(file))
+        assertNull(Thumbs.cached(other))
+        assertNull(Thumbs.cached(file.copy(lastModified = file.lastModified + 1)))
+        assertTrue(File(activity.cacheDir, "thumbs").listFiles().orEmpty().any { it.length() > 0 })
+    }
+
+    @Test
+    fun `HTML leaves inline images to WebView while blocking data navigations and remote icons`() {
+        open(temp.newFile("inline-icon.html"))
+        for (url in listOf(
+            "data:image/svg+xml,%3Csvg%2F%3E",
+            "data:image/png;base64,iVBORw0KGgo=",
+        )) {
+            assertNull(web.webViewClient.shouldInterceptRequest(web, request(url)))
+            assertNotNull(web.webViewClient.shouldInterceptRequest(web, request(url, mainFrame = true)))
+        }
+        assertNotNull(web.webViewClient.shouldInterceptRequest(web, request("data:text/html,test")))
+        assertNotNull(web.webViewClient.shouldInterceptRequest(web, request("https://example.org/favicon.png")))
+        assertTrue(web.settings.blockNetworkLoads)
+    }
+
+    @Test
+    fun `HTML enables scripts and local storage without broadening resource access`() {
+        val directory = temp.newFolder("site")
+        val page = directory.resolve("index.html").apply { writeText("<script src='app.js'></script>") }
+        val script = directory.resolve("app.js").apply { writeText("document.title = 'ready';") }
+        val stylesheet = directory.resolve("theme.css").apply { writeText("body { color: red; }") }
+        val image = directory.resolve("image.avif").apply { writeText("image bytes") }
+        val outside = temp.newFile("outside.js").apply { writeText("outside") }
+        val data = directory.resolve("private.json").apply { writeText("{\"private\":true}") }
+        val text = directory.resolve("notes.txt").apply { writeText("private notes") }
+        val font = directory.resolve("font.woff2").apply { writeText("font bytes") }
+        val symlink = directory.resolve("link.js")
+        Files.createSymbolicLink(symlink.toPath(), outside.toPath())
+        open(page)
+        showPreview(true)
+
+        toggleJavascript()
+        assertTrue(web.settings.javaScriptEnabled)
+        assertTrue(web.settings.domStorageEnabled)
+        assertTrue(web.settings.blockNetworkLoads)
+        assertFalse(web.settings.allowFileAccess)
+        assertFalse(web.settings.allowContentAccess)
+
+        val url = shadowOf(web).lastLoadedUrl
+        val origin = "https://" + Uri.parse(url).authority
+        val document = web.webViewClient.shouldInterceptRequest(web, request(url, mainFrame = true))!!
+        assertEquals("text/html", document.mimeType)
+        assertTrue(document.data.bufferedReader().use { it.readText() }.contains("app.js"))
+        val policy = document.responseHeaders.getValue("Content-Security-Policy")
+        assertFalse(policy.contains("https:"))
+        assertTrue(policy.split("; ").contains("default-src 'none'"))
+        assertTrue(policy.split("; ").contains("connect-src blob:"))
+        for ((file, mime) in mapOf(script to "text/javascript", stylesheet to "text/css", image to "image/avif")) {
+            val response = web.webViewClient.shouldInterceptRequest(web, request(origin + file.path))!!
+            assertEquals(mime, response.mimeType)
+            assertEquals("nosniff", response.responseHeaders["X-Content-Type-Options"])
+            assertEquals(file.readText(), response.data.bufferedReader().use { it.readText() })
+        }
+        for (blocked in listOf(outside.path, directory.path + "/%2e%2e/outside.js", symlink.path,
+            data.path, text.path, font.path, page.path)) {
+            val blockedResponse = web.webViewClient.shouldInterceptRequest(web, request(origin + blocked))!!
+            assertEquals("", blockedResponse.data.bufferedReader().use { it.readText() })
+        }
+        val external = request("https://example.org/app.js")
+        assertNotNull(web.webViewClient.shouldInterceptRequest(web, external))
+        loadResources()
+        assertTrue(web.settings.javaScriptEnabled)
+        assertNull(web.webViewClient.shouldInterceptRequest(web, external))
+        val reloadedUrl = shadowOf(web).lastLoadedUrl
+        val reloaded = web.webViewClient.shouldInterceptRequest(web, request(reloadedUrl, mainFrame = true))!!
+        reloaded.data.close()
+        val allowedPolicy = reloaded.responseHeaders.getValue("Content-Security-Policy").split("; ")
+        assertTrue(allowedPolicy.contains("connect-src blob:"))
+        assertTrue(allowedPolicy.any { it.startsWith("script-src ") && it.endsWith(" http: https:") })
+    }
+
+    @Test
+    fun `HTML remembers the JavaScript choice for only that file`() {
+        val page = temp.newFile("one.html")
+        val other = temp.newFile("two.html")
+        open(page)
+        val origin = Uri.parse(shadowOf(web).lastLoadedUrl).host
+        assertTrue(TextViewerActivity.isScriptHost(origin))
+        assertFalse(web.settings.javaScriptEnabled)
+        assertFalse(menuItem(R.string.viewer_enable_javascript).isChecked)
+        val disabledPage = web.webViewClient.shouldInterceptRequest(
+            web, request(shadowOf(web).lastLoadedUrl, mainFrame = true),
+        )!!
+        disabledPage.data.close()
+        assertTrue(disabledPage.responseHeaders.getValue("Content-Security-Policy").contains("script-src 'none'"))
+        toggleJavascript()
+        assertTrue(menuItem(R.string.viewer_enable_javascript).isChecked)
+
+        open(page)
+        assertEquals(origin, Uri.parse(shadowOf(web).lastLoadedUrl).host)
+        assertTrue(web.settings.javaScriptEnabled)
+        assertTrue(web.settings.domStorageEnabled)
+        assertTrue(web.settings.blockNetworkLoads)
+
+        open(other)
+        val otherUrl = shadowOf(web).lastLoadedUrl
+        assertNotEquals(origin, Uri.parse(otherUrl).host)
+        assertFalse(web.settings.javaScriptEnabled)
+        assertFalse(web.settings.domStorageEnabled)
+        loadResources()
+        val foreignRequest = request(Uri.parse(otherUrl).buildUpon().authority(origin).build().toString())
+        assertNotNull(web.webViewClient.shouldInterceptRequest(web, foreignRequest))
+
+        open(page)
+        toggleJavascript()
+        assertFalse(web.settings.javaScriptEnabled)
+        open(page)
+        assertFalse(menuItem(R.string.viewer_enable_javascript).isChecked)
+        assertFalse(web.settings.javaScriptEnabled)
+        assertEquals(origin, Uri.parse(shadowOf(web).lastLoadedUrl).host)
+    }
+
+    @Test
+    fun `HTML remembers and revokes external resources independently of JavaScript`() {
+        val page = temp.newFile("network.html")
+        val other = temp.newFile("offline.html")
+        val external = request("https://example.org/picture.png")
+
+        open(page)
+        assertTrue(resourceItem().isCheckable)
+        assertFalse(resourceItem().isChecked)
+        loadResources()
+        assertTrue(resourceItem().isChecked)
+        assertFalse(web.settings.javaScriptEnabled)
+        assertNull(web.webViewClient.shouldInterceptRequest(web, external))
+
+        open(other)
+        assertFalse(resourceItem().isChecked)
+        assertTrue(web.settings.blockNetworkLoads)
+        open(page)
+        assertTrue(resourceItem().isChecked)
+        assertFalse(web.settings.blockNetworkLoads)
+        assertFalse(web.settings.javaScriptEnabled)
+
+        toggleJavascript()
+        assertTrue(resourceItem().isChecked)
+        loadResources()
+        assertFalse(resourceItem().isChecked)
+        assertTrue(web.settings.javaScriptEnabled)
+        assertTrue(web.settings.blockNetworkLoads)
+        assertNotNull(web.webViewClient.shouldInterceptRequest(web, external))
+        val document = web.webViewClient.shouldInterceptRequest(web,
+            request(shadowOf(web).lastLoadedUrl, mainFrame = true))!!
+        document.data.close()
+        assertFalse(document.responseHeaders.getValue("Content-Security-Policy").contains("https:"))
+
+        open(page)
+        assertFalse(resourceItem().isChecked)
+        assertTrue(web.settings.blockNetworkLoads)
+        assertTrue(web.settings.javaScriptEnabled)
+    }
+
+    @Test
+    fun `HTML file inputs use the Twig picker even with JavaScript off`() {
+        open(temp.newFile("index.html").apply { writeText("<input type='file'>") })
+        showPreview(true)
+        val params = object : FileChooserParams() {
+            override fun getMode() = MODE_OPEN
+            override fun getAcceptTypes() = arrayOf("text/plain")
+            override fun isCaptureEnabled() = false
+            override fun getTitle(): CharSequence? = null
+            override fun getFilenameHint(): String? = null
+            override fun createIntent() = Intent(Intent.ACTION_GET_CONTENT).setType("text/plain")
+        }
+        val results = mutableListOf<Array<Uri>?>()
+        val callback = ValueCallback<Array<Uri>> { results.add(it) }
+        web.webChromeClient!!.onShowFileChooser(web, callback, params)
+        val intent = shadowOf(activity).nextStartedActivityForResult.intent
+        assertEquals(PickerActivity::class.java.name, intent.component!!.className)
+        val selected = Uri.parse("content://twig/selected")
+        shadowOf(activity).receiveResult(intent, Activity.RESULT_OK, Intent().setData(selected))
+        assertArrayEquals(arrayOf(selected), results.last())
+    }
+
+    @Test
+    fun `data downloads decode binary and base64 bytes without treating plus as a space`() {
+        assertArrayEquals(byteArrayOf(0, -1, 43), PreviewDownloads.decodeData("data:,%00%FF+"))
+        assertArrayEquals(byteArrayOf(0, -1, 43), PreviewDownloads.decodeData("data:;base64,AP8r"))
+        assertNull(PreviewDownloads.decodeData("data:,%GG"))
+    }
+
+    @Test
+    fun `Markdown without tables keeps JavaScript and DOM storage disabled`() {
+        showPreview(true)
+        assertFalse(web.settings.javaScriptEnabled)
+        assertFalse(web.settings.domStorageEnabled)
+    }
+
+    @Test
+    fun `Markdown table layout runs with DOM storage disabled and network blocked`() {
+        val file = temp.newFile("table.md")
+        file.writeText("| Name | Note |\n| --- | --- |\n| A | B |")
+        open(file)
+        assertTrue(web.settings.javaScriptEnabled)
+        assertFalse(web.settings.domStorageEnabled)
+        assertTrue(web.settings.blockNetworkLoads)
     }
 
     @Test
@@ -113,13 +382,14 @@ class PreviewResourcesTest {
     }
 
     @Test
-    fun `the ordinary menu action enables external resources only for this viewer`() {
+    fun `Markdown retains the session only external resource action`() {
         showPreview(true)
         assertTrue(resourceItem().isVisible)
         assertFalse(resourceItem().isCheckable)
         loadResources()
         assertFalse(resourceItem().isChecked)
         assertFalse(web.settings.blockNetworkLoads)
+        assertFalse(web.settings.javaScriptEnabled)
         assertNull(web.webViewClient.shouldInterceptRequest(web, request("https://example.org/image.png")))
         assertNull(web.webViewClient.shouldInterceptRequest(web, request("http://example.org/theme.css")))
         assertNotNull(web.webViewClient.shouldInterceptRequest(web, request("content://example.org/private")))
@@ -148,7 +418,7 @@ class PreviewResourcesTest {
     }
 
     @Test
-    fun `opening the same document again does not remember permission to load external resources`() {
+    fun `opening Markdown again does not remember permission to load external resources`() {
         showPreview(true)
         loadResources()
         val next = Robolectric.buildActivity(TextViewerActivity::class.java, activity.intent).create().get()
