@@ -257,6 +257,19 @@ class SettingsActivity : TwigActivity() {
             set = { Prefs.setSniffTypes(this, it) },
         )
         switchRow(
+            getString(R.string.settings_ask_open), getString(R.string.settings_ask_open_desc),
+            get = { Prefs.askOpenWith(this) },
+            set = { Prefs.setAskOpenWith(this, it) },
+        )
+        actionRow(
+            getString(R.string.settings_clear_open_defaults),
+            getString(R.string.settings_open_defaults_count, Prefs.openDefaultCount(this)),
+        ) { subtitle ->
+            Prefs.clearOpenDefaults(this)
+            subtitle.text = getString(R.string.settings_open_defaults_count, 0)
+            Toast.makeText(this, R.string.msg_cache_cleared, Toast.LENGTH_SHORT).show()
+        }
+        switchRow(
             getString(R.string.settings_row_divider), getString(R.string.settings_row_divider_desc),
             get = { Prefs.rowDivider(this) },
             set = { Prefs.setRowDivider(this, it) },
@@ -330,10 +343,17 @@ class SettingsActivity : TwigActivity() {
         )
 
         section(getString(R.string.settings_section_slideshow))
-        val intervals = intArrayOf(2000, 3000, 5000, 8000, 15000, 30000)
+        val intervals = Prefs.SLIDESHOW_INTERVALS_MS
+        // 1 s / 1.5 s / 2 s and then +1.5 s steps: whole seconds print without a decimal,
+        // halves use the locale's separator ("1,5 s" in German, not "1.5 s").
+        fun intervalLabel(ms: Int): String {
+            val text = if (ms % 1000 == 0) (ms / 1000).toString()
+            else String.format(java.util.Locale.getDefault(), "%.1f", ms / 1000f)
+            return getString(R.string.settings_slideshow_interval_n, text)
+        }
         choiceRow(
             getString(R.string.settings_slideshow_interval),
-            intervals.map { getString(R.string.settings_slideshow_interval_n, it / 1000) }.toTypedArray(),
+            intervals.map(::intervalLabel).toTypedArray(),
             get = { intervals.indexOf(Prefs.slideshowIntervalMs(this).toInt()).coerceAtLeast(0) },
             set = { Prefs.setSlideshowIntervalMs(this, intervals[it].toLong()) },
         )

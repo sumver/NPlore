@@ -370,6 +370,24 @@
     <string name="open_text">文本查看</string>
     <string name="open_video">视频播放</string>
     <string name="open_as_archive">以压缩包方式打开</string>
+    <!-- Open with 选择器（ui/OpenWithDialog）：先列出内置查看器，再列出已安装的应用。 -->
+    <string name="open_type_title">打开类型</string>
+    <string name="open_always">总是</string>
+    <string name="open_always_cleared">已清除该类型文件的自动打开方式</string>
+    <string name="open_type_auto">自动</string>
+    <string name="open_type_text">文本</string>
+    <string name="open_type_image">图片</string>
+    <string name="open_type_video">视频</string>
+    <string name="open_type_audio">音频</string>
+    <string name="open_type_any">*</string>
+    <string name="open_view_image">图片查看</string>
+    <string name="open_view_audio">音乐播放</string>
+    <string name="open_view_pdf">PDF 阅读</string>
+    <string name="open_view_install">安装应用</string>
+    <string name="settings_ask_open">点击文件时询问打开方式</string>
+    <string name="settings_ask_open_desc">点击文件时弹出应用列表，而不是直接用内置查看器打开。选择时打开「总是」，下次会直接用它打开</string>
+    <string name="settings_clear_open_defaults">清除已记住的应用</string>
+    <string name="settings_open_defaults_count">已记住 %1$d 种扩展名</string>
     <string name="viewer_theme">配色</string>
     <string name="viewer_wrap">自动换行</string>
     <string name="viewer_line_numbers">行号</string>
@@ -527,7 +545,7 @@
     <string name="settings_grid_names_desc">关闭后格子里只显示图,文件名可长按查看</string>
     <string name="settings_section_slideshow">幻灯片</string>
     <string name="settings_slideshow_interval">播放间隔</string>
-    <string name="settings_slideshow_interval_n">%1$d 秒</string>
+    <string name="settings_slideshow_interval_n">%1$s 秒</string>
     <string name="settings_slideshow_shuffle">默认随机播放</string>
     <string name="settings_slideshow_shuffle_desc">从目录菜单进入幻灯片时默认随机播放;播放中可随时用按钮切换</string>
     <string name="settings_slideshow_loop">循环播放</string>

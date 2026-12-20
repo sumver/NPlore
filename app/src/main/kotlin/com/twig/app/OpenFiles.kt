@@ -42,6 +42,8 @@ object OpenFiles {
     /** Multi-apk bundles; see [isApkBundle]. */
     private val BUNDLE_EXT = setOf("xapk", "apks", "apkm")
 
+    private val PLAYLIST_EXT = setOf("m3u", "m3u8")
+
     private val ARCHIVE_EXT = setOf(
         "zip", "jar", "7z", "rar", "tar", "gz", "bz2", "xz", "zst",
         "tgz", "txz", "tbz", "tbz2",
@@ -110,9 +112,29 @@ object OpenFiles {
     fun isInstallable(file: XFile): Boolean = isApk(file) || isApkBundle(file)
 
     /** m3u/m3u8 playlist files (opened with the music player). */
-    fun isPlaylist(file: XFile): Boolean = !file.isDir && file.extension in setOf("m3u", "m3u8")
+    fun isPlaylist(file: XFile): Boolean = !file.isDir && file.extension in PLAYLIST_EXT
 
     fun isArchive(file: XFile): Boolean = !file.isDir && file.extension in ARCHIVE_EXT
+
+    /**
+     * Which built-in viewer a file belongs to, decided by extension alone — the one table
+     * [com.twig.app.ui.OpenDispatch] dispatches on and the "Open with" chooser offers
+     * Twig's own viewers from. Keeping it here means a chooser entry and the action it
+     * performs cannot drift apart (an image offered as text and opened as video).
+     */
+    enum class Kind { TEXT, IMAGE, VIDEO, AUDIO, PLAYLIST, PDF, APK, APK_BUNDLE, OTHER }
+
+    fun kindOf(ext: String): Kind = when (ext.lowercase()) {
+        "pdf" -> Kind.PDF
+        in TEXT_EXT -> Kind.TEXT
+        in IMAGE_EXT -> Kind.IMAGE
+        in VIDEO_EXT -> Kind.VIDEO
+        in AUDIO_EXT -> Kind.AUDIO
+        in PLAYLIST_EXT -> Kind.PLAYLIST
+        in BUNDLE_EXT -> Kind.APK_BUNDLE
+        "apk" -> Kind.APK
+        else -> Kind.OTHER
+    }
 
     /**
      * Returns a directly readable local file, copying into cache when necessary.
@@ -165,6 +187,13 @@ object OpenFiles {
         return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
     }
 
+    /**
+     * [mimeOf] for a file whose type was sniffed from its head: the name has no suffix, so the
+     * extension only exists as a separate value (see FileSniff).
+     */
+    fun mimeOf(file: XFile, ext: String?): String =
+        if (ext.isNullOrEmpty()) mimeOf(file.name) else mimeOf("${file.name}.$ext")
+
     private const val DIRECT_SHARE_LIMIT = 512L * 1024
 
     /** Share local files and small known-size sources directly; otherwise prepare the batch first. */
@@ -209,8 +238,14 @@ object OpenFiles {
     /**
      * Build one hand-off policy for the resolver, pinned shortcuts and explicit apps.
      * Editing is limited to documents and text whose original local/SAF handle accepts writes.
+     * [mime] overrides the type guessed from the name — the "Open with" chooser's forced
+     * type ("open it as an image") has to reach the receiving app, not just its row.
      */
-    internal fun externalIntent(context: Context, file: XFile): Intent {
+    internal fun externalIntent(
+        context: Context,
+        file: XFile,
+        mime: String = mimeOf(file.name),
+    ): Intent {
         var target = StreamProvider.uriFor(context, file)
         var edit = false
         if (isDoc(file) || isText(file)) {
@@ -228,7 +263,7 @@ object OpenFiles {
             }
         }
         return Intent(if (edit) Intent.ACTION_EDIT else Intent.ACTION_VIEW).apply {
-            setDataAndType(target, mimeOf(file.name))
+            setDataAndType(target, mime)
             clipData = ClipData.newRawUri(file.name, target)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             if (edit) addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
@@ -270,9 +305,37 @@ object OpenFiles {
         return (preferred + fallback).distinctBy { it.activityInfo.packageName to it.activityInfo.name }
     }
 
+    /**
+     * Every installed activity that offers to open [file] as [mime], editors first — the
+     * candidate list behind the "Open with" chooser. Twig itself is left out: the chooser
+     * adds the built-in viewers as its own rows, and letting [com.twig.app.ui.ViewIntentActivity]
+     * in would only offer "Twig" twice.
+     */
+    fun resolveHandlers(context: Context, file: XFile, mime: String): List<ResolveInfo> {
+        val uri = StreamProvider.uriFor(context, file)
+        fun intentOf(action: String) = Intent(action).apply {
+            setDataAndType(uri, mime)
+            clipData = ClipData.newRawUri(file.name, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (action == Intent.ACTION_EDIT) addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        }
+        val pm = context.packageManager
+        fun query(intent: Intent) = runCatching {
+            pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+        }.getOrDefault(emptyList())
+        return (query(intentOf(Intent.ACTION_EDIT)) + query(intentOf(Intent.ACTION_VIEW)))
+            .filter { it.activityInfo.packageName != context.packageName }
+            .distinctBy { it.activityInfo.packageName to it.activityInfo.name }
+    }
+
     /** Open with one specific app, using EDIT only when that component handles it. */
-    fun openWithComponent(context: Context, file: XFile, component: ComponentName): Boolean {
-        val intent = externalIntent(context, file)
+    fun openWithComponent(
+        context: Context,
+        file: XFile,
+        component: ComponentName,
+        mime: String? = null,
+    ): Boolean {
+        val intent = externalIntent(context, file, mime ?: mimeOf(file.name))
         if (intent.action == Intent.ACTION_EDIT && viewers(context, intent).none {
                 it.activityInfo.packageName == component.packageName && it.activityInfo.name == component.className
             }) {

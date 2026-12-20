@@ -15,9 +15,11 @@ import com.twig.core.XFile
 
 /**
  * Auto-dispatch an arbitrary [XFile] to the matching built-in viewer/player — the same
- * per-type rules a tap in the pane uses ([PaneFragment.open]) and "Open with Twig" uses
- * ([ViewIntentActivity]). Pulled out so a third entry point (desktop file shortcuts,
- * [OpenShortcutActivity]) doesn't grow its own copy of the type table.
+ * per-type rules the "Ask how to open files" setting off path uses
+ * ([PaneFragment.openAutomatic]) and "Open with Twig" uses ([ViewIntentActivity]). Pulled
+ * out so a third entry point (desktop file shortcuts, [OpenShortcutActivity]) doesn't grow
+ * its own copy of the type table; the extension→viewer table itself is [OpenFiles.kindOf],
+ * shared with the "Open with" chooser so an offered row cannot disagree with its action.
  *
  * Every function here only needs a [Context] (never an Activity-specific API), so any
  * headless relay Activity can call straight into it.
@@ -29,28 +31,32 @@ object OpenDispatch {
      *   name often lacks a suffix); ignored otherwise.
      */
     fun open(ctx: Context, file: XFile, mime: String? = null) {
-        when {
+        when (OpenFiles.kindOf(file.extension)) {
             // APK is also a zip, but the tree by default doesn't expand it as an archive
             // (see PaneViewModel.expandableArchive); mounting it would just yield a dead
             // row you can't open. Handing it to the system installer fits the use case better.
-            OpenFiles.isApk(file) -> if (!OpenFiles.openWith(ctx, file)) HexViewerActivity.start(ctx, file)
-            com.twig.fs.archive.Archives.isArchive(file) -> mountArchive(ctx, file)
-            OpenFiles.canViewPdf(file) -> PdfViewerActivity.start(ctx, file)
-            OpenFiles.isText(file) -> TextViewerActivity.start(ctx, file)
-            OpenFiles.isImage(file) -> openImage(ctx, file)
-            OpenFiles.isPlaylist(file) -> openM3u(ctx, file)
-            OpenFiles.isAudio(file) -> openAudio(ctx, file)
-            OpenFiles.isVideo(file) -> MediaPlayerActivity.start(ctx, file)
-            // A content:// display name often has no suffix, so the extension rules above miss;
-            // PDF is the one application/* type we open ourselves, and it is matched whole
-            // rather than by major type (an "application" bucket would swallow everything).
-            mime?.lowercase() == "application/pdf" -> PdfViewerActivity.start(ctx, file)
-            else -> when (mime?.substringBefore('/')?.lowercase()) {
-                "text" -> TextViewerActivity.start(ctx, file)
-                "image" -> openImage(ctx, file)
-                "audio" -> openAudio(ctx, file)
-                "video" -> MediaPlayerActivity.start(ctx, file)
-                else -> HexViewerActivity.start(ctx, file) // unrecognised types can at least show their bytes
+            OpenFiles.Kind.APK -> if (!OpenFiles.openWith(ctx, file)) HexViewerActivity.start(ctx, file)
+            OpenFiles.Kind.PDF -> PdfViewerActivity.start(ctx, file)
+            OpenFiles.Kind.TEXT -> TextViewerActivity.start(ctx, file)
+            OpenFiles.Kind.IMAGE -> openImage(ctx, file)
+            OpenFiles.Kind.PLAYLIST -> openM3u(ctx, file)
+            OpenFiles.Kind.AUDIO -> openAudio(ctx, file)
+            OpenFiles.Kind.VIDEO -> MediaPlayerActivity.start(ctx, file)
+            else -> when {
+                // Checked after the file types: Archives.isArchive is extension-based too, and
+                // APK bundles are zips, which are mounted rather than installed here.
+                com.twig.fs.archive.Archives.isArchive(file) -> mountArchive(ctx, file)
+                // A content:// display name often has no suffix, so the extension rules above
+                // miss; PDF is the one application/* type we open ourselves, and it is matched
+                // whole rather than by major type (an "application" bucket would swallow everything).
+                mime?.lowercase() == "application/pdf" -> PdfViewerActivity.start(ctx, file)
+                else -> when (mime?.substringBefore('/')?.lowercase()) {
+                    "text" -> TextViewerActivity.start(ctx, file)
+                    "image" -> openImage(ctx, file)
+                    "audio" -> openAudio(ctx, file)
+                    "video" -> MediaPlayerActivity.start(ctx, file)
+                    else -> HexViewerActivity.start(ctx, file) // unrecognised types can at least show their bytes
+                }
             }
         }
     }

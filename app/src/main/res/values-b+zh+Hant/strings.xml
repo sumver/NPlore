@@ -367,6 +367,24 @@
     <string name="open_text">文本檢視</string>
     <string name="open_video">影片播放</string>
     <string name="open_as_archive">以壓縮包方式開啟</string>
+    <!-- 開啟方式選擇器（ui/OpenWithDialog）：先列出內建檢視器，再列出已安裝的應用程式。 -->
+    <string name="open_type_title">開啟類型</string>
+    <string name="open_always">總是</string>
+    <string name="open_always_cleared">已清除該類型檔案的自動開啟方式</string>
+    <string name="open_type_auto">自動</string>
+    <string name="open_type_text">文字</string>
+    <string name="open_type_image">圖片</string>
+    <string name="open_type_video">影片</string>
+    <string name="open_type_audio">音訊</string>
+    <string name="open_type_any">*</string>
+    <string name="open_view_image">圖片檢視</string>
+    <string name="open_view_audio">音樂播放</string>
+    <string name="open_view_pdf">PDF 閱讀</string>
+    <string name="open_view_install">安裝應用程式</string>
+    <string name="settings_ask_open">點選檔案時詢問開啟方式</string>
+    <string name="settings_ask_open_desc">點選檔案時彈出應用程式清單，而不是直接用內建檢視器開啟。選擇時開啟「總是」，下次會直接用它開啟</string>
+    <string name="settings_clear_open_defaults">清除已記住的應用程式</string>
+    <string name="settings_open_defaults_count">已記住 %1$d 種副檔名</string>
     <string name="viewer_theme">配色</string>
     <string name="viewer_wrap">自動換行</string>
     <string name="viewer_line_numbers">行號</string>
@@ -513,7 +531,7 @@
     <string name="settings_grid_names_desc">關閉後格子裡只顯示圖,檔名可長按檢視</string>
     <string name="settings_section_slideshow">幻燈片</string>
     <string name="settings_slideshow_interval">播放間隔</string>
-    <string name="settings_slideshow_interval_n">%1$d 秒</string>
+    <string name="settings_slideshow_interval_n">%1$s 秒</string>
     <string name="settings_slideshow_shuffle">預設隨機播放</string>
     <string name="settings_slideshow_shuffle_desc">從目錄選單進入幻燈片時預設隨機播放;播放中可隨時用按鈕切換</string>
     <string name="settings_slideshow_loop">迴圈播放</string>

@@ -254,7 +254,7 @@ class PaneFragment : Fragment() {
                 when (node) {
                     is PaneViewModel.FileNode ->
                         if (node.expandable) viewModel.toggle(node)
-                        else if (node.file.scheme != "trash" || node.file.canRead) open(node.file)
+                        else if (node.file.scheme != "trash" || node.file.canRead) open(node.file, node)
                     is PaneViewModel.WebsiteNode -> startActivity(WebsiteActivity.intent(requireContext(), node.site.id))
                     is PaneViewModel.ActionNode ->
                         if (node.id == "add_website") WebsiteDialogs.edit(requireContext())
@@ -682,46 +682,88 @@ class PaneFragment : Fragment() {
 
     // ---- Open file ----
 
-    private fun open(file: XFile) {
+    private fun open(file: XFile, sourceNode: PaneViewModel.FileNode? = null) {
         if (host?.onPickFile(file) == true) return // Picker mode: tap selects, doesn't open.
         if (file.scheme.startsWith("git")) return openGitEntry(file)
         viewModel.noteChangedIn(XFile(file.scheme, file.parentPath, isDir = true))
+        // App entry: tapping launches the app (tapping "install yourself" is meaningless — the system would only say the same version is installed);
+        // entries without a launch entry (most system apps) fall back to the app info page so a tap never does nothing.
+        // App info / uninstall lives in the long-press menu.
+        if (file.scheme == AppsFileSystem.SCHEME) { launchApp(file, fallbackToInfo = true); return }
         // No extension: nothing below can match by name, so read the head first (see FileSniff).
-        if (com.twig.app.FileSniff.applies(file) && file.scheme != AppsFileSystem.SCHEME &&
+        if (com.twig.app.FileSniff.applies(file) &&
             com.twig.app.Prefs.sniffTypes(requireContext())
-        ) return openSniffed(file)
-        when {
-            // App entry: tapping launches the app (tapping "install yourself" is meaningless — the system would only say the same version is installed);
-            // entries without a launch entry (most system apps) fall back to the app info page so a tap never does nothing.
-            // App info / uninstall lives in the long-press menu.
-            file.scheme == AppsFileSystem.SCHEME -> launchApp(file, fallbackToInfo = true)
-            OpenFiles.canViewPdf(file) -> PdfViewerActivity.start(requireContext(), file)
-            OpenFiles.isText(file) -> TextViewerActivity.start(requireContext(), file)
-            OpenFiles.isImage(file) -> {
-                val (images, index) = viewModel.imageSiblings(file)
-                awaitingImageResult = true
-                ImageViewerActivity.start(requireContext(), images, index, selection = adapter.selectedItems())
-            }
-            // xapk/apks/apkm: base + splits in one zip, which the system installer cannot
-            // take. Streamed into a PackageInstaller session instead, see ApkBundleInstall.
-            OpenFiles.isApkBundle(file) -> ApkBundleInstall.start(requireContext(), file)
-            OpenFiles.isAudio(file) -> openAudio(file)
-            OpenFiles.isPlaylist(file) -> openM3u(file)
-            OpenFiles.isVideo(file) ->
-                MediaPlayerActivity.start(requireContext(), file)
-            // No built-in viewer: pop the system resolver directly (with "Just once / Always"); if nothing can open it, fall back to the open-with dialog.
-            else -> if (!OpenFiles.openWith(requireContext(), file)) chooseOpen(file)
-        }
+        ) return sniffThenOpen(file, sourceNode)
+        openTyped(file, null, sourceNode)
     }
 
     /**
-     * Extensionless file: sniff its head (one small read, off the main thread) and open it with
-     * the built-in viewer for what it turned out to be; anything unrecognised takes the same
-     * route as an unknown extension. Opened on its own — the sibling lists (image paging, the
-     * music queue) are built by extension and would not contain it.
+     * The type is known (from the name, or sniffed from the head — [ext]): a remembered
+     * "Always" answer opens straight away, otherwise the chooser pops up. Twig no longer
+     * decides on its own between its own viewer and an installed app (see [OpenWithDialog]);
+     * the old per-type dispatch is still what the setting-off path does ([openAutomatic]).
      */
-    private fun openSniffed(file: XFile) {
+    private fun openTyped(file: XFile, ext: String?, sourceNode: PaneViewModel.FileNode? = null) {
         val ctx = requireContext()
+        if (!com.twig.app.Prefs.askOpenWith(ctx)) { openAutomatic(file, ext); return }
+        val hooks = openWithHooks(file, sourceNode)
+        val saved = OpenWithDialog.saved(ctx, file)
+        if (saved != null) {
+            if (OpenWithDialog.launchSaved(ctx, file, saved, hooks)) return
+            // The remembered app was uninstalled (or its activity was disabled): ask again.
+            OpenWithDialog.forget(ctx, file)
+        }
+        OpenWithDialog.show(ctx, file, ext, hooks)
+    }
+
+    /**
+     * Show the chooser unconditionally — the long-press "Open with" entry, which must work
+     * even when an "Always" answer already exists (that is the only way back to another app).
+     */
+    private fun showOpenWith(file: XFile, sourceNode: PaneViewModel.FileNode? = null, ext: String? = null) {
+        OpenWithDialog.show(requireContext(), file, ext, openWithHooks(file, sourceNode))
+    }
+
+    /**
+     * The pane-owned parts of the chooser: same-directory image paging, the music/playlist
+     * queue, and the "open as SQLite" row (which needs the tapped node).
+     */
+    private fun openWithHooks(
+        file: XFile,
+        sourceNode: PaneViewModel.FileNode? = null,
+    ): OpenWithDialog.Hooks {
+        val ctx = requireContext()
+        return OpenWithDialog.Hooks(
+            image = {
+                val (images, index) = viewModel.imageSiblings(file)
+                awaitingImageResult = true
+                ImageViewerActivity.start(ctx, images, index, selection = adapter.selectedItems())
+            },
+            audio = { if (OpenFiles.isPlaylist(file)) openM3u(file) else openAudio(file) },
+            extras = {
+                val node = sourceNode ?: viewModel.state.value.rows.filterIsInstance<PaneViewModel.FileNode>()
+                    .firstOrNull { it.file.scheme == file.scheme && it.file.path == file.path }
+                if (node != null && !file.isDir && file.scheme != "trash" &&
+                    !viewModel.isSqlite(file, node.key) && FileIcons.baseIconRes(file) == R.drawable.ic_file
+                ) {
+                    listOf(
+                        OpenWithDialog.extra(
+                            "sqlite", getString(R.string.sqlite_open_as), R.drawable.ic_sqlite_database,
+                        ) { viewModel.openAsSqlite(node) },
+                    )
+                } else {
+                    emptyList()
+                }
+            },
+        )
+    }
+
+    /**
+     * Extensionless file: sniff its head (one small read, off the main thread), redraw the row
+     * now that the type is known, then open it with that type. The file itself is opened, never
+     * the [com.twig.app.FileSniff.typedTwin] — the twin exists for extension-keyed decisions only.
+     */
+    private fun sniffThenOpen(file: XFile, sourceNode: PaneViewModel.FileNode? = null) {
         val wasKnown = com.twig.app.FileSniff.cached(file) != null
         viewLifecycleOwner.lifecycleScope.launch {
             val ext = withContext(Dispatchers.IO) { com.twig.app.FileSniff.sniff(file) }
@@ -733,21 +775,54 @@ class PaneFragment : Fragment() {
                 }
                 if (i >= 0) adapter.notifyItemChanged(i)
             }
-            val typed = ext?.let { com.twig.app.FileSniff.typedTwin(file, it) }
-            when {
-                typed == null -> if (!OpenFiles.openWith(ctx, file)) chooseOpen(file)
-                OpenFiles.canViewPdf(typed) -> PdfViewerActivity.start(ctx, file)
-                OpenFiles.isText(typed) -> TextViewerActivity.start(ctx, file)
-                OpenFiles.isImage(typed) -> {
+            // The read can outlive the pane (the user backed out or the pane was recreated);
+            // a detached fragment has no context to start a viewer with.
+            if (!isAdded) return@launch
+            openTyped(file, ext, sourceNode)
+        }
+    }
+
+    /**
+     * The "Ask how to open files" setting off: dispatch by extension as before, falling back to
+     * the system resolver, then to the chooser when nothing can open it. [ext] is the sniffed
+     * extension of an extensionless file; sibling lists (image paging, the music queue) are
+     * built by extension and would not contain it.
+     */
+    private fun openAutomatic(file: XFile, ext: String?) {
+        val ctx = requireContext()
+        if (ext != null) {
+            when (OpenFiles.kindOf(ext)) {
+                OpenFiles.Kind.PDF -> PdfViewerActivity.start(ctx, file)
+                OpenFiles.Kind.TEXT -> TextViewerActivity.start(ctx, file)
+                OpenFiles.Kind.IMAGE -> {
                     awaitingImageResult = true
                     ImageViewerActivity.start(ctx, listOf(file), 0, selection = adapter.selectedItems())
                 }
                 // Straight to the player rather than the music queue: the queue is rebuilt
                 // from its tracks' names, which would not say "audio".
-                OpenFiles.isAudio(typed) -> MediaPlayerActivity.start(ctx, file)
-                OpenFiles.isVideo(typed) -> MediaPlayerActivity.start(ctx, file, asVideo = true)
-                else -> if (!OpenFiles.openWith(ctx, file)) chooseOpen(file)
+                OpenFiles.Kind.AUDIO -> MediaPlayerActivity.start(ctx, file)
+                OpenFiles.Kind.VIDEO -> MediaPlayerActivity.start(ctx, file, asVideo = true)
+                else -> if (!OpenFiles.openWith(ctx, file)) showOpenWith(file, ext = ext)
             }
+            return
+        }
+        when {
+            OpenFiles.canViewPdf(file) -> PdfViewerActivity.start(ctx, file)
+            OpenFiles.isText(file) -> TextViewerActivity.start(ctx, file)
+            OpenFiles.isImage(file) -> {
+                val (images, index) = viewModel.imageSiblings(file)
+                awaitingImageResult = true
+                ImageViewerActivity.start(ctx, images, index, selection = adapter.selectedItems())
+            }
+            // xapk/apks/apkm: base + splits in one zip, which the system installer cannot
+            // take. Streamed into a PackageInstaller session instead, see ApkBundleInstall.
+            OpenFiles.isApkBundle(file) -> ApkBundleInstall.start(ctx, file)
+            OpenFiles.isAudio(file) -> openAudio(file)
+            OpenFiles.isPlaylist(file) -> openM3u(file)
+            OpenFiles.isVideo(file) ->
+                MediaPlayerActivity.start(ctx, file)
+            // No built-in viewer: pop the system resolver directly (with "Just once / Always"); if nothing can open it, fall back to the chooser.
+            else -> if (!OpenFiles.openWith(ctx, file)) showOpenWith(file)
         }
     }
 
@@ -803,29 +878,6 @@ class PaneFragment : Fragment() {
         } else {
             TextViewerActivity.start(requireContext(), file)
         }
-    }
-
-    private fun chooseOpen(file: XFile, sourceNode: PaneViewModel.FileNode? = null) {
-        val actions = ArrayList<MenuAct>()
-        actions.item(getString(R.string.open_with_app), R.drawable.ic_open_with) { openExternal(file) }
-        // preview = false: this entry means "show me the text", even for markdown/html,
-        // which TextViewerActivity otherwise opens rendered.
-        actions.item(getString(R.string.open_text), R.drawable.ic_file_doc) {
-            TextViewerActivity.start(requireContext(), file, preview = false)
-        }
-        actions.item(getString(R.string.open_hex), R.drawable.ic_file) {
-            HexViewerActivity.start(requireContext(), file)
-        }
-        actions.item(getString(R.string.open_video), R.drawable.ic_file_video) {
-            MediaPlayerActivity.start(requireContext(), file, asVideo = true)
-        }
-        val node = sourceNode ?: viewModel.state.value.rows.filterIsInstance<PaneViewModel.FileNode>()
-            .firstOrNull { it.file.scheme == file.scheme && it.file.path == file.path }
-        if (node != null && !file.isDir && file.scheme != "trash" &&
-            !viewModel.isSqlite(file, node.key) && FileIcons.baseIconRes(file) == R.drawable.ic_file) {
-            actions.item(getString(R.string.sqlite_open_as), R.drawable.ic_sqlite_database) { viewModel.openAsSqlite(node) }
-        }
-        showActionMenu(requireContext(), getString(R.string.open_how), actions)
     }
 
     private fun openExternal(file: XFile) {
@@ -2422,7 +2474,7 @@ class PaneFragment : Fragment() {
             actions.item(getString(R.string.strip_map), R.drawable.ic_treemap) { enterTreemap(file) }
         } else {
             actions.item(getString(R.string.open_with_external), R.drawable.ic_open_with) { openExternal(file) }
-            actions.item(getString(R.string.open_how), R.drawable.ic_tune) { chooseOpen(file) }
+            actions.item(getString(R.string.open_how), R.drawable.ic_tune) { showOpenWith(file) }
             actions.item(getString(R.string.action_share), R.drawable.ic_share) { shareFile(file) }
         }
         actions.item(getString(R.string.action_clip_add), R.drawable.ic_clipboard) { addToClipboard(listOf(file)) }
@@ -2557,7 +2609,7 @@ class PaneFragment : Fragment() {
             }
         } else {
             actions.item(getString(R.string.open_with_external), R.drawable.ic_open_with) { openExternal(file) }
-            actions.item(getString(R.string.open_how), R.drawable.ic_tune) { chooseOpen(file, sourceNode) }
+            actions.item(getString(R.string.open_how), R.drawable.ic_tune) { showOpenWith(file, sourceNode) }
             actions.item(getString(R.string.action_pin_shortcut), R.drawable.ic_shortcut) { pinFileOpenShortcut(file) }
             actions.item(getString(R.string.action_share), R.drawable.ic_share) { shareFile(file) }
         }

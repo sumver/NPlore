@@ -389,6 +389,24 @@
     <string name="open_text">View as text</string>
     <string name="open_video">View as video</string>
     <string name="open_as_archive">Open as archive</string>
+    <!-- The "Open with" chooser (ui/OpenWithDialog): own viewers first, then installed apps. -->
+    <string name="open_type_title">Open as</string>
+    <string name="open_always">Always</string>
+    <string name="open_always_cleared">Automatic opening cleared for this file type</string>
+    <string name="open_type_auto">Automatic</string>
+    <string name="open_type_text">Text</string>
+    <string name="open_type_image">Image</string>
+    <string name="open_type_video">Video</string>
+    <string name="open_type_audio">Audio</string>
+    <string name="open_type_any">*</string>
+    <string name="open_view_image">View as image</string>
+    <string name="open_view_audio">Play as music</string>
+    <string name="open_view_pdf">Open as PDF</string>
+    <string name="open_view_install">Install package</string>
+    <string name="settings_ask_open">Ask how to open files</string>
+    <string name="settings_ask_open_desc">Show the app list on every file tap instead of opening with the built-in viewer. A choice made with \"Always\" opens directly next time</string>
+    <string name="settings_clear_open_defaults">Clear remembered apps</string>
+    <string name="settings_open_defaults_count">%1$d extension(s) remembered</string>
     <string name="viewer_theme">Color scheme</string>
     <string name="viewer_wrap">Word wrap</string>
     <string name="viewer_line_numbers">Line numbers</string>
@@ -546,7 +564,7 @@
     <string name="settings_grid_names_desc">When off, cells show only the thumbnail; long-press to see the filename</string>
     <string name="settings_section_slideshow">Slideshow</string>
     <string name="settings_slideshow_interval">Interval</string>
-    <string name="settings_slideshow_interval_n">%1$d s</string>
+    <string name="settings_slideshow_interval_n">%1$s s</string>
     <string name="settings_slideshow_shuffle">Shuffle by default</string>
     <string name="settings_slideshow_shuffle_desc">Slideshows started from the folder menu shuffle by default; toggle anytime with the shuffle button</string>
     <string name="settings_slideshow_loop">Loop</string>

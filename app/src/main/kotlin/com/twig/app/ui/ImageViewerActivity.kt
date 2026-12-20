@@ -75,6 +75,7 @@ class ImageViewerActivity : TwigActivity() {
     private var scanDone = true                  // whether the slideshow's recursive scan has finished (always true in fixed-list mode)
     private var wantAutoPlay = false              // slideshow mode: start playing automatically once an image is ready
     private var canSelect = true                 // Only same-directory browsing can sync selection back to the tree
+    private var pendingPageAnim = 0              // manual page direction to slide in once the next picture is shown
 
     /** Pane selection, updated by the viewer (deduped by scheme/path, preserves selection order); after exit they sync as multi-select on the tree, see [pendingResult]. */
     private val picked = LinkedHashMap<Pair<String, String>, XFile>()
@@ -136,10 +137,10 @@ class ImageViewerActivity : TwigActivity() {
         }
         b.image.onTap = { toggleControls() }
         b.image.onLongPress = { showActions() }
-        b.image.onPage = { dir -> scheduleHide(); go(dir) }
+        b.image.onPage = { dir -> scheduleHide(); go(dir, animate = true) }
         b.image.onNeedHiRes = { rect, scale -> loadHiRes(rect, scale) }
-        b.btnPrev.setOnClickListener { scheduleHide(); go(-1) }
-        b.btnNext.setOnClickListener { scheduleHide(); go(1) }
+        b.btnPrev.setOnClickListener { scheduleHide(); go(-1, animate = true) }
+        b.btnNext.setOnClickListener { scheduleHide(); go(1, animate = true) }
         b.btnPlay.setOnClickListener { scheduleHide(); if (playing) stop() else start() }
         b.btnShuffle.setOnClickListener { scheduleHide(); toggleShuffle() }
         autoFit = Prefs.imageAutoFit(this)
@@ -271,8 +272,11 @@ class ImageViewerActivity : TwigActivity() {
 
     // ---- paging / loading ----
 
-    private fun go(delta: Int) {
+    private fun go(delta: Int, animate: Boolean = false) {
         if (order.isEmpty()) return
+        // Consumed by show()/showAnimation() once the next picture is actually on screen, so a
+        // slow load slides in when it is ready instead of animating an empty frame.
+        pendingPageAnim = if (animate) delta else 0
         pos = (pos + delta + order.size) % order.size
         loadCurrent() // the next auto-play tick is scheduled in onCurrentReady only after the current image finishes loading
     }
@@ -307,6 +311,11 @@ class ImageViewerActivity : TwigActivity() {
             val (bmp, animated) = result ?: (null to null)
             if (animated != null) showAnimation(animated)
             else if (bmp != null) { cache.put(path, bmp); show(bmp) }
+            else {
+                // The page never arrived: put the old picture back and forget the slide-in.
+                pendingPageAnim = 0
+                b.image.resetPageTransition()
+            }
             onCurrentReady()
         }
     }
@@ -314,7 +323,12 @@ class ImageViewerActivity : TwigActivity() {
     /** Current image finished loading: only now do we schedule the next auto-play tick and prefetch the next image
      *  (don't start downloading later images until the current one has finished loading). */
     private fun onCurrentReady() {
-        if (playing) scheduleNext()
+        if (playing) {
+            scheduleNext()
+            // Ken Burns: the picture keeps growing for exactly one interval, then the next one
+            // arrives at fit and starts its own push-in (see ZoomableImageView.startKenBurns).
+            b.image.startKenBurns(Prefs.slideshowIntervalMs(this))
+        }
         prefetchNext()
     }
 
@@ -327,6 +341,9 @@ class ImageViewerActivity : TwigActivity() {
         shown = d
         shownRot = (d.exifRot + extra) % 360
         b.image.setImage(if (extra == 0) d.bmp else rotate(d.bmp, extra), d.actual, d.vector != null)
+        val anim = pendingPageAnim
+        pendingPageAnim = 0
+        if (anim != 0) b.image.animatePageIn(anim)
     }
 
     private fun redrawCurrent() {
@@ -344,6 +361,9 @@ class ImageViewerActivity : TwigActivity() {
         // Detach before wrapping: ImageView clears the old drawable's callback on replacement.
         b.image.setImageDrawable(null)
         b.image.setAnimatedImage(if (extra == 0) drawable else RotatedImageDrawable(drawable), image.actual)
+        val anim = pendingPageAnim
+        pendingPageAnim = 0
+        if (anim != 0) b.image.animatePageIn(anim)
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) (drawable as? Animatable)?.start()
     }
 
@@ -372,7 +392,10 @@ class ImageViewerActivity : TwigActivity() {
     }
 
     private fun updateSpinner() {
-        b.loading.visibility = if (currentLoading || prefetching) View.VISIBLE else View.GONE
+        // No spinner while the slideshow runs: it flashes in the corner on every automatic
+        // change, and the previous picture stays on screen until the next one is ready anyway,
+        // so the wait it explains is already visible. Loading still shows it when paused.
+        b.loading.visibility = if (!playing && (currentLoading || prefetching)) View.VISIBLE else View.GONE
     }
 
     private fun scheduleNext() {
@@ -386,7 +409,11 @@ class ImageViewerActivity : TwigActivity() {
         playing = true
         b.btnPlay.setImageResource(R.drawable.ic_pause)
         if (Prefs.slideshowKeepAwake(this)) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        if (!currentLoading) scheduleNext() // current image is still loading; wait for it to be ready before starting the timer
+        if (!currentLoading) {
+            scheduleNext() // current image is still loading; wait for it to be ready before starting the timer
+            b.image.startKenBurns(Prefs.slideshowIntervalMs(this))
+        }
+        updateSpinner() // hide any spinner left over from loading before playback started
     }
 
     private fun stop() {
@@ -394,6 +421,8 @@ class ImageViewerActivity : TwigActivity() {
         b.btnPlay.setImageResource(R.drawable.ic_play)
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         handler.removeCallbacks(advance)
+        b.image.stopKenBurns()
+        updateSpinner()
     }
 
     private fun toggleShuffle() {

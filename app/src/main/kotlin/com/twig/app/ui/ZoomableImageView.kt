@@ -9,9 +9,12 @@ import android.graphics.RectF
 import android.graphics.Region
 import android.graphics.drawable.Drawable
 import android.util.AttributeSet
+import android.animation.ValueAnimator
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.LinearInterpolator
 import androidx.appcompat.widget.AppCompatImageView
 
 /**
@@ -76,6 +79,19 @@ class ZoomableImageView @JvmOverloads constructor(
     private val hiResPaint = Paint().apply { isFilterBitmap = true }
     private val hiResReq = Runnable { requestHiRes() }
 
+    /** Slideshow push-in; null when idle. Cancelled by touches and whenever the image changes. */
+    private var kenBurns: ValueAnimator? = null
+
+    // ---- manual page drag (fitted images only) ----
+    private var pageAxis = 0          // 0 = undecided, 1 = dragging to page, 2 = panning
+    private var pageOffset = 0f       // translationX while dragging, 0 when settled
+    private var flingVx = 0f          // horizontal velocity of the gesture, for a fast flick
+    private var downRawX = 0f         // screen coordinates of the DOWN: see onScroll
+    private var downRawY = 0f
+
+    /** A fitted image has nothing to pan, so a horizontal drag there pages instead. */
+    private val pageable get() = imgW > 0f && imgW * scale <= width + 1f && imgH * scale <= height + 1f
+
     private val fitScale get() = if (imgW == 0f) 1f else minOf(width / imgW, height / imgH)
     private val cropScale get() = if (imgW == 0f) 1f else maxOf(width / imgW, height / imgH)
     private val maxScale get() = maxOf(cropScale, actualScale) * if (vectorImage) 16f else 2f
@@ -107,6 +123,7 @@ class ZoomableImageView @JvmOverloads constructor(
         override fun onDoubleTap(e: MotionEvent): Boolean {
             // Quick-scale starts with the second DOWN, before ScaleGestureDetector is in progress.
             suppressLongPress = true
+            stopKenBurns() // a manual zoom takes over from the slideshow push-in
             val cycle = modeCycle
             val i = cycle.indexOf(mode)
             mode = cycle[(if (i < 0) 0 else i + 1) % cycle.size]
@@ -122,18 +139,33 @@ class ZoomableImageView @JvmOverloads constructor(
 
         override fun onScroll(e1: MotionEvent?, e2: MotionEvent, dx: Float, dy: Float): Boolean {
             if (scaleGesture.isInProgress || e2.pointerCount > 1) return true
+            stopKenBurns() // panning takes over: don't fight the animator for the same matrix
+            if (pageAxis == 0) {
+                // ★ Decide from the total screen displacement, and keep using raw coordinates
+                // below. The view is being translated by the drag, and dispatch transforms the
+                // next event into the view's *current* frame — so the GestureDetector's
+                // incremental dx already contains (minus) the translation we just applied, and
+                // feeding it back makes the picture vibrate under a slow finger.
+                val rawDx = e2.rawX - downRawX
+                val rawDy = e2.rawY - downRawY
+                pageAxis = if (pageable && kotlin.math.abs(rawDx) > kotlin.math.abs(rawDy)) 1 else 2
+            }
+            if (pageAxis == 1) {
+                // The picture follows the finger; the release decides whether it commits.
+                pageOffset = (e2.rawX - downRawX).coerceIn(-width.toFloat(), width.toFloat())
+                translationX = pageOffset
+                return true
+            }
             tx -= dx; ty -= dy; clampAndApply(); notifyViewport()
             return true
         }
 
         override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
             if (scaledTouch) return true // Scaling may already have ended while processing this UP.
-            // Preserve panning when the image overflows along the swipe axis.
-            val horizontal = kotlin.math.abs(vx) > kotlin.math.abs(vy)
-            val velocity = if (horizontal) vx else vy
-            val fits = if (horizontal) imgW * scale <= width + 1f else imgH * scale <= height + 1f
-            if (fits && kotlin.math.abs(velocity) > 500f) {
-                onPage?.invoke(if (velocity > 0) -1 else 1)
+            // A fitted picture pages (see finishPageDrag); a zoomed one keeps the old behaviour
+            // of letting the fling pan it instead.
+            if (pageable && kotlin.math.abs(vx) > kotlin.math.abs(vy)) {
+                flingVx = vx
                 return true
             }
             return false
@@ -144,6 +176,7 @@ class ZoomableImageView @JvmOverloads constructor(
         override fun onScaleBegin(d: ScaleGestureDetector): Boolean {
             suppressLongPress = true
             scaledTouch = true
+            stopKenBurns() // pinching takes over from the slideshow push-in
             return true
         }
 
@@ -166,6 +199,8 @@ class ZoomableImageView @JvmOverloads constructor(
      *   used by the "actual size" mode to render the image at its true size.
      */
     fun setImage(bmp: Bitmap, actual: Float = 1f, vector: Boolean = false) {
+        stopKenBurns()
+        resetPageTransition()
         animatedImage = false
         clearHiRes()
         setImageBitmap(bmp)
@@ -178,6 +213,8 @@ class ZoomableImageView @JvmOverloads constructor(
 
     /** Animated frames share the ordinary pan/zoom matrix, without static region overlays. */
     fun setAnimatedImage(image: Drawable, actual: Float) {
+        stopKenBurns()
+        resetPageTransition()
         clearHiRes()
         animatedImage = true
         vectorImage = false
@@ -186,6 +223,106 @@ class ZoomableImageView @JvmOverloads constructor(
         actualScale = actual
         mode = initialMode
         if (width > 0) applyMode()
+    }
+
+    /**
+     * Slideshow transition: push in slowly from the current (fitted) scale, centered on the
+     * image, until the next picture replaces this one. The next image resets to fit and starts
+     * its own push-in, which is what makes the motion repeat.
+     *
+     * Deliberately no hi-res region decodes while it runs (see [scheduleHiRes]): the whole
+     * frame is moving, so a region decode would only chase the animation and burn memory on a
+     * picture that is about to disappear. Panning, pinching or a double-tap cancels it so the
+     * user can take over — a plain tap only toggles the floating bars and must not interrupt
+     * the slideshow (that tap is the most common thing to do while watching).
+     */
+    fun startKenBurns(durationMs: Long) {
+        stopKenBurns()
+        if (imgW <= 0f || imgH <= 0f || width == 0 || height == 0) return
+        val from = scale
+        val to = (from * KEN_BURNS_ZOOM).coerceAtMost(maxScale)
+        if (to <= from + 0.001f) return
+        clearHiRes()
+        val anim = ValueAnimator.ofFloat(0f, 1f)
+        anim.duration = durationMs.coerceAtLeast(1L)
+        anim.interpolator = LinearInterpolator() // a steady push-in; easing would read as a pulse
+        anim.addUpdateListener {
+            val f = it.animatedFraction
+            scale = from + (to - from) * f
+            // Centre the growing image in the viewport instead of letting a corner run away.
+            tx = (width - imgW * scale) / 2f
+            ty = (height - imgH * scale) / 2f
+            clampAndApply()
+        }
+        anim.addListener(object : android.animation.AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: android.animation.Animator) {
+                if (kenBurns === anim) kenBurns = null
+            }
+        })
+        kenBurns = anim
+        anim.start()
+    }
+
+    /** Stop the slideshow push-in, leaving the image where it currently is. */
+    fun stopKenBurns() {
+        val anim = kenBurns ?: return
+        kenBurns = null
+        anim.cancel()
+        removeCallbacks(hiResReq)
+    }
+
+    /** Whether the slideshow push-in is active (a tap must leave it alone; a drag ends it). */
+    internal val kenBurnsRunning: Boolean get() = kenBurns != null
+
+    // ---- manual page transition ----
+
+    /**
+     * Release handler for a horizontal drag on a fitted picture: past ~22% of the width, or a
+     * fast flick, the picture slides off towards the swipe and [onPage] asks for the next one;
+     * otherwise it springs back. The incoming picture is slid in by [animatePageIn] once it is
+     * ready, so the transition brackets the (possibly asynchronous) load.
+     */
+    private fun finishPageDrag() {
+        val dir = when {
+            pageOffset < -width * PAGE_COMMIT_FRACTION -> 1
+            pageOffset > width * PAGE_COMMIT_FRACTION -> -1
+            flingVx < -PAGE_FLING_VX -> 1
+            flingVx > PAGE_FLING_VX -> -1
+            else -> 0
+        }
+        pageAxis = 0
+        pageOffset = 0f
+        flingVx = 0f
+        if (dir == 0) {
+            animate().translationX(0f).setDuration(PAGE_SPRING_MS).start()
+            return
+        }
+        // Ask for the next picture immediately and let the slide-out play while it loads; the
+        // incoming one resets this translation and slides in (animatePageIn). Waiting for the
+        // animation to end would only add 150 ms to every page turn and lose the turn if the
+        // user grabbed the picture in between.
+        animate()
+            .translationX(if (dir > 0) -width.toFloat() else width.toFloat())
+            .setDuration(PAGE_OUT_MS)
+            .start()
+        onPage?.invoke(dir)
+    }
+
+    /** Slide a freshly shown picture in from the side the manual swipe was heading to. */
+    fun animatePageIn(dir: Int) {
+        animate().cancel()
+        translationX = if (dir > 0) width.toFloat() else -width.toFloat()
+        animate()
+            .translationX(0f)
+            .setDuration(PAGE_IN_MS)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
+    }
+
+    /** Drop any page transition: a failed load, autoplay, or the user grabbing the picture. */
+    fun resetPageTransition() {
+        animate().cancel()
+        translationX = 0f
     }
 
     /** Deliver a hi-res region ([rect] must be the rectangle given when [onNeedHiRes] was issued). */
@@ -227,7 +364,7 @@ class ZoomableImageView @JvmOverloads constructor(
     /** Request a hi-res region after zoom/pan settles; drop it when zoomed back out so the bitmap isn't interpolated, saving memory. */
     private fun scheduleHiRes() {
         removeCallbacks(hiResReq)
-        if (animatedImage) return
+        if (animatedImage || kenBurns != null) return
         if ((!vectorImage && actualScale <= 1f) || scale <= 1.01f) { // original image has no more pixels, or the bitmap isn't zoomed yet
             if (hiRes != null) { clearHiRes(); invalidate() }
             return
@@ -329,9 +466,18 @@ class ZoomableImageView @JvmOverloads constructor(
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             suppressLongPress = false
             scaledTouch = false
+            pageAxis = 0
+            pageOffset = 0f
+            flingVx = 0f
+            downRawX = event.rawX
+            downRawY = event.rawY
+            resetPageTransition()
         }
         scaleGesture.onTouchEvent(event)
         gesture.onTouchEvent(event)
+        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+            if (pageAxis == 1 || flingVx != 0f) finishPageDrag()
+        }
         // Allow pan after zoom-in, prevent parent interception
         if (imgW * scale > width + 1f || imgH * scale > height + 1f)
             parent?.requestDisallowInterceptTouchEvent(true)
@@ -341,6 +487,17 @@ class ZoomableImageView @JvmOverloads constructor(
     companion object {
         private const val HIRES_DELAY_MS = 150L // only decode after the gesture settles, don't fire repeatedly during a pinch
         private const val HIRES_PAD = 0.15f     // visible area padding ratio (padding is quadratic in memory, don't be greedy)
+
+        /** How far the slideshow pushes in over one interval — noticeable, but never a crop. */
+        private const val KEN_BURNS_ZOOM = 1.10f
+
+        /** Share of the width a manual drag must cover to commit the page change. */
+        private const val PAGE_COMMIT_FRACTION = 0.22f
+        /** A flick this fast pages even if the finger barely moved (px/s). */
+        private const val PAGE_FLING_VX = 500f
+        private const val PAGE_OUT_MS = 150L
+        private const val PAGE_IN_MS = 180L
+        private const val PAGE_SPRING_MS = 140L
 
         /** Fit the container (may enlarge small images to fill). */
         const val MODE_FIT = 0

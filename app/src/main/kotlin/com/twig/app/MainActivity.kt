@@ -525,6 +525,8 @@ class MainActivity : TwigActivity(), PaneFragment.Host {
 
     private fun wireStrip(s: ActionStripBinding) {
         s.sizeIconsLikeRows(this)
+        // The strip is part of the pane-switch gesture area: it sits between the two panes.
+        s.root.onHorizontalSwipe = { dx -> onStripSwipe(dx) }
         s.asExit.setOnClickListener { confirmExit() }
         s.asExit.setOnLongClickListener { com.twig.app.ui.AppExit.quit(this); true }
         s.asInfo.setOnClickListener { activePane()?.actionInfo() }
@@ -908,6 +910,16 @@ class MainActivity : TwigActivity(), PaneFragment.Host {
     override fun onPaneSwipe(velocityX: Float) {
         // Swipe left (negative velocity) → show right pane; swipe right → left pane
         if (!Prefs.dualPane(this)) setActiveIndex(if (velocityX < 0) 1 else 0, animateSwitch = true)
+    }
+
+    /**
+     * A swipe that starts on the action strip. In single-pane layout it switches the visible
+     * pane exactly like a list swipe (the strip is the divider on the way to the other pane);
+     * with both panes on screen the same gesture picks the pane it was swiped towards, which is
+     * the only "switch" that exists there.
+     */
+    private fun onStripSwipe(dx: Float) {
+        if (!Prefs.dualPane(this)) onPaneSwipe(dx) else setActiveIndex(if (dx < 0) 1 else 0)
     }
 
     override fun onClipTargetChanged() {

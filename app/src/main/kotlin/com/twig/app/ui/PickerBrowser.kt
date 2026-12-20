@@ -30,6 +30,8 @@ internal class PickerBrowser(
     init {
         for (strip in listOf(browser.stripLeft, browser.stripMid, browser.stripRight)) {
             strip.sizeIconsLikeRows(activity)
+            // The strip sits between the panes, so swiping it switches them like the list does.
+            strip.root.onHorizontalSwipe = { dx -> onStripSwipe(dx) }
             strip.asCompress.visibility = View.GONE
             strip.asShare.visibility = View.GONE
             strip.asCopy.visibility = View.GONE
@@ -122,6 +124,11 @@ internal class PickerBrowser(
 
     fun onPaneSwipe(velocityX: Float) {
         if (!Prefs.dualPane(activity)) switchPane(if (velocityX < 0) 1 else 0, animate = true)
+    }
+
+    /** Swipe started on the action strip: same switch, with the animation only when one pane is on screen. */
+    private fun onStripSwipe(dx: Float) {
+        switchPane(if (dx < 0) 1 else 0, animate = !Prefs.dualPane(activity))
     }
 
     fun refreshTrees() { for (i in 0..1) paneAt(i)?.viewModel?.refreshTree() }

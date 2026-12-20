@@ -538,6 +538,51 @@ object Prefs {
         if (!on) FileSniff.clear()
     }
 
+    /**
+     * Ask how to open a file on every tap instead of handing it to the built-in viewer
+     * ([com.twig.app.ui.OpenWithDialog]), default on. The "Always" answer given in that
+     * dialog is stored per extension by [setOpenDefault], so a remembered choice still
+     * opens directly — this switch only decides whether the chooser is shown at all.
+     */
+    fun askOpenWith(ctx: Context): Boolean = sp(ctx).getBoolean("ask_open_with", true)
+
+    fun setAskOpenWith(ctx: Context, on: Boolean) {
+        sp(ctx).edit().putBoolean("ask_open_with", on).apply()
+    }
+
+    private const val OPEN_DEFAULT = "open_default_"
+
+    /** Remembered "Always" answer for an extension, stored as "<kind>|<target>"; null when none. */
+    fun openDefault(ctx: Context, ext: String): String? = sp(ctx).getString(OPEN_DEFAULT + ext, null)
+
+    fun setOpenDefault(ctx: Context, ext: String, value: String?) {
+        val edit = sp(ctx).edit()
+        if (value == null) edit.remove(OPEN_DEFAULT + ext) else edit.putString(OPEN_DEFAULT + ext, value)
+        edit.apply()
+    }
+
+    private const val OPEN_USE = "open_use_"
+
+    /**
+     * How often one chooser row was picked — a built-in viewer, an installed app or a pane
+     * extra, keyed by its stable id. Drives the most-used-first order in the chooser; ids are
+     * app-wide, not per extension, because "the app I keep choosing" is not a per-type idea.
+     */
+    fun openUseCount(ctx: Context, id: String): Int = sp(ctx).getInt(OPEN_USE + id, 0)
+
+    fun bumpOpenUse(ctx: Context, id: String) {
+        sp(ctx).edit().putInt(OPEN_USE + id, (openUseCount(ctx, id) + 1).coerceAtMost(9999)).apply()
+    }
+
+    /** Number of extensions with a remembered app, for the settings row. */
+    fun openDefaultCount(ctx: Context): Int = sp(ctx).all.keys.count { it.startsWith(OPEN_DEFAULT) }
+
+    fun clearOpenDefaults(ctx: Context) {
+        val edit = sp(ctx).edit()
+        sp(ctx).all.keys.filter { it.startsWith(OPEN_DEFAULT) }.forEach { edit.remove(it) }
+        edit.apply()
+    }
+
     /** Count direct folders/files for visible directories; opt-in. */
     fun folderCounts(ctx: Context): Boolean = sp(ctx).getBoolean("folder_counts", false)
 
@@ -673,8 +718,21 @@ object Prefs {
 
     // ---- Slideshow ----
 
-    /** Slideshow autoplay interval (ms), default 3000. */
-    fun slideshowIntervalMs(ctx: Context): Long = sp(ctx).getLong("slideshow_interval_ms", 3000L)
+    /**
+     * The intervals the settings page offers, in ms: quick values at the fast end, then a
+     * steady +1.5 s up to 10 s (the old 15 s / 30 s options are gone).
+     */
+    val SLIDESHOW_INTERVALS_MS = intArrayOf(1000, 1500, 2000, 3500, 5000, 6500, 8000, 9500, 10000)
+
+    /**
+     * Slideshow autoplay interval (ms), default 2000. A value saved by an older build
+     * (3 s, 15 s, 30 s…) is snapped to the nearest offered interval, so the settings page
+     * and the actual playback can never disagree about what is set.
+     */
+    fun slideshowIntervalMs(ctx: Context): Long {
+        val saved = sp(ctx).getLong("slideshow_interval_ms", 2000L).toInt()
+        return SLIDESHOW_INTERVALS_MS.minByOrNull { kotlin.math.abs(it - saved) }!!.toLong()
+    }
 
     fun setSlideshowIntervalMs(ctx: Context, ms: Long) {
         sp(ctx).edit().putLong("slideshow_interval_ms", ms).apply()

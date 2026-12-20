@@ -62,6 +62,29 @@ class ImageGestureTest {
     }
     private fun matrix() = FloatArray(9).also { image.imageMatrix.getValues(it) }
 
+    /**
+     * Robolectric completes a `ValueAnimator` on its first idled frame, so the assertions stay
+     * inside the same synchronous gesture: the regression was `ACTION_DOWN` calling
+     * `stopKenBurns()`, and that is exactly what this checks.
+     */
+    @Test fun `a tap does not cancel the slideshow push-in`() {
+        image.startKenBurns(2000)
+        assertTrue(image.kenBurnsRunning)
+        touch(MotionEvent.ACTION_DOWN, 200f to 200f)
+        assertTrue("a tap must not stop the slideshow zoom", image.kenBurnsRunning)
+        touch(MotionEvent.ACTION_UP, 200f to 200f)
+        assertTrue("a tap must not stop the slideshow zoom", image.kenBurnsRunning)
+    }
+
+    @Test fun `a drag ends the slideshow push-in so the user can pan`() {
+        image.startKenBurns(2000)
+        assertTrue(image.kenBurnsRunning)
+        touch(MotionEvent.ACTION_DOWN, 240f to 200f)
+        touch(MotionEvent.ACTION_MOVE, 160f to 200f)
+        assertFalse("panning must take over from the animator", image.kenBurnsRunning)
+        touch(MotionEvent.ACTION_UP, 160f to 200f)
+    }
+
     @Test fun `ordinary long press still opens the menu`() {
         touch(MotionEvent.ACTION_DOWN, 200f to 200f)
         hold()
@@ -139,7 +162,27 @@ class ImageGestureTest {
         touch(MotionEvent.ACTION_MOVE, 200f to 200f)
         idle(30)
         touch(MotionEvent.ACTION_UP, 100f to 200f)
+        idle(600) // the page slides out before onPage asks for the next picture
         assertEquals(1, pages)
         assertEquals(0, menus)
+    }
+
+    @Test fun `a horizontal drag on a fitted picture follows the finger and turns the page`() {
+        touch(MotionEvent.ACTION_DOWN, 300f to 200f)
+        touch(MotionEvent.ACTION_MOVE, 220f to 200f)
+        assertTrue("the picture must follow the drag", image.translationX < -20f)
+        touch(MotionEvent.ACTION_MOVE, 140f to 200f)
+        touch(MotionEvent.ACTION_UP, 120f to 200f)
+        idle(600)
+        assertEquals(1, pages)
+    }
+
+    @Test fun `a short horizontal drag springs back without turning the page`() {
+        touch(MotionEvent.ACTION_DOWN, 300f to 200f)
+        touch(MotionEvent.ACTION_MOVE, 280f to 200f)
+        touch(MotionEvent.ACTION_UP, 270f to 200f)
+        idle(600)
+        assertEquals(0, pages)
+        assertEquals(0f, image.translationX, .5f)
     }
 }
